@@ -46,14 +46,25 @@ class RasterAnimationCache extends AnimationCache {
     required RenderBox renderBox,
     required double devicePixelRatio,
   }) {
-    var rect = Rect.fromPoints(
-      renderBox.localToGlobal(destinationPosition),
-      renderBox.localToGlobal(destinationRect.bottomRight),
-    );
+    var topLeft = renderBox.localToGlobal(destinationPosition);
+    var bottomRight = renderBox.localToGlobal(destinationRect.bottomRight);
+    if (!topLeft.isFinite ||
+        !bottomRight.isFinite ||
+        !devicePixelRatio.isFinite ||
+        devicePixelRatio <= 0) {
+      return false;
+    }
+
+    var rect = Rect.fromPoints(topLeft, bottomRight);
     var cacheImageSize = Size(
       (rect.size.width * devicePixelRatio).roundToDouble(),
       (rect.size.height * devicePixelRatio).roundToDouble(),
     );
+    if (!cacheImageSize.isFinite ||
+        cacheImageSize.width <= 0 ||
+        cacheImageSize.height <= 0) {
+      return false;
+    }
 
     var key = RasterCacheKey(
       composition: drawable.composition,
