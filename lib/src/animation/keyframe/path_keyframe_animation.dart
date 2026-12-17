@@ -6,7 +6,7 @@ import 'path_keyframe.dart';
 
 class PathKeyframeAnimation extends KeyframeAnimation<Offset> {
   PathKeyframe? _pathMeasureKeyframe;
-  late PathMetric _pathMeasure;
+  PathMetric? _pathMeasure;
 
   PathKeyframeAnimation(super.keyframes, {super.loop});
 
@@ -47,23 +47,30 @@ class PathKeyframeAnimation extends KeyframeAnimation<Offset> {
     }
 
     if (_pathMeasureKeyframe != pathKeyframe) {
-      _pathMeasure = path.computeMetrics().toList().first;
+      var metrics = path.computeMetrics().toList();
+      _pathMeasure = metrics.isEmpty ? null : metrics.first;
       _pathMeasureKeyframe = pathKeyframe;
     }
 
-    var length = _pathMeasure.length;
+    var pathMeasure = _pathMeasure;
+    if (pathMeasure == null) {
+      // The movement is too small to measure, so stay at the start.
+      return keyframe.startValue!;
+    }
+
+    var length = pathMeasure.length;
 
     // allow bounce easings to calculate positions outside the path
     // by using the tangent at the extremities
 
     if (xProgress < 0) {
-      var tangent = _pathMeasure.getTangentForOffset(0)!;
+      var tangent = pathMeasure.getTangentForOffset(0)!;
       return tangent.position + tangent.vector * (xProgress * length);
     } else if (xProgress > 1) {
-      var tangent = _pathMeasure.getTangentForOffset(length)!;
+      var tangent = pathMeasure.getTangentForOffset(length)!;
       return tangent.position + tangent.vector * ((xProgress - 1) * length);
     } else {
-      return _pathMeasure.getTangentForOffset(xProgress * length)!.position;
+      return pathMeasure.getTangentForOffset(xProgress * length)!.position;
     }
   }
 }
