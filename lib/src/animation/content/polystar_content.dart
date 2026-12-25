@@ -25,7 +25,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
   /// work otherwise.
   static const _polystarMagicNumber = .47829;
   static const _polygonMagicNumber = .25;
-  final _path = Path();
+  var _path = Path();
   final _lastSegmentPath = Path();
 
   final LottieDrawable lottieDrawable;
@@ -234,7 +234,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
     }
 
     var position = _positionAnimation.value;
-    _path.shift(position);
+    _path = _path.shift(position);
     _path.close();
   }
 
@@ -330,7 +330,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
     }
 
     var position = _positionAnimation.value;
-    _path.shift(position);
+    _path = _path.shift(position);
     _path.close();
   }
 
