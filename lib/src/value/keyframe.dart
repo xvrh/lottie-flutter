@@ -44,16 +44,19 @@ class Keyframe<T> {
       xInterpolator = null,
       yInterpolator = null;
 
-  Keyframe._(this.startValue, this.endValue)
-    : _composition = null,
-      interpolator = null,
-      xInterpolator = null,
-      yInterpolator = null,
-      startFrame = double.minPositive,
-      endFrame = double.maxFinite;
-
   Keyframe<T> copyWith(T startValue, T endValue) {
-    return Keyframe<T>._(startValue, endValue);
+    return Keyframe<T>(
+        _composition,
+        startValue: startValue,
+        endValue: endValue,
+        interpolator: interpolator,
+        xInterpolator: xInterpolator,
+        yInterpolator: yInterpolator,
+        startFrame: startFrame,
+        endFrame: endFrame,
+      )
+      ..pathCp1 = pathCp1
+      ..pathCp2 = pathCp2;
   }
 
   double get startProgress {
