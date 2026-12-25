@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import '../../utils.dart';
-import '../../utils/collection.dart';
 import '../../utils/gamma_evaluator.dart';
 
 // ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
@@ -43,13 +42,17 @@ class GradientColor {
         gc2.colors[i],
       );
     }
-    // Not all keyframes that this GradientColor are used for will have the same length.
-    // AnimatableGradientColorValue.ensureInterpolatableKeyframes may add extra positions
-    // for some keyframes but not others to ensure that it is interpolatable.
-    // If there are extra positions here, just duplicate the last value in the gradient.
-    for (var i = gc1.colors.length; i < positions.length; i++) {
-      positions[i] = positions[gc1.colors.length - 1];
-      colors[i] = colors[gc1.colors.length - 1];
+    _duplicateLastStop(gc1.colors.length);
+  }
+
+  // Not all keyframes that this GradientColor are used for will have the same length.
+  // AnimatableGradientColorValue.ensureInterpolatableKeyframes may add extra positions
+  // for some keyframes but not others to ensure that it is interpolatable.
+  // If there are extra positions here, just duplicate the last value in the gradient.
+  void _duplicateLastStop(int size) {
+    for (var i = size; i < positions.length; i++) {
+      positions[i] = positions[size - 1];
+      colors[i] = colors[size - 1];
     }
   }
 
@@ -80,24 +83,18 @@ class GradientColor {
   }
 
   Color _getColorForPosition(double position) {
-    var existingIndex = binarySearch(positions, position);
-    if (existingIndex >= 0) {
-      return colors[existingIndex];
+    var index = positions.indexWhere((p) => p >= position);
+    if (index == 0) {
+      return colors.first;
+    } else if (index == -1) {
+      return colors.last;
     }
-    // binarySearch returns -insertionPoint - 1 if it is not found.
-    var insertionPoint = -(existingIndex + 1);
-    if (insertionPoint == 0) {
-      return colors[0];
-    } else if (insertionPoint == colors.length - 1) {
-      return colors[colors.length - 1];
-    }
-    var startPosition = positions[insertionPoint - 1];
-    var endPosition = positions[insertionPoint];
-    var startColor = colors[insertionPoint - 1];
-    var endColor = colors[insertionPoint];
+    var startPosition = positions[index - 1];
+    var endPosition = positions[index];
 
     var fraction = (position - startPosition) / (endPosition - startPosition);
-    return GammaEvaluator.evaluate(fraction, startColor, endColor);
+    // Not the GammaEvaluator: the shader blends the stops in sRGB.
+    return Color.lerp(colors[index - 1], colors[index], fraction)!;
   }
 
   @override
@@ -124,5 +121,6 @@ class GradientColor {
       positions[i] = other.positions[i];
       colors[i] = other.colors[i];
     }
+    _duplicateLastStop(other.colors.length);
   }
 }
