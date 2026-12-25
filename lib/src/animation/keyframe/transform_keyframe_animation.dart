@@ -304,16 +304,12 @@ class TransformKeyframeAnimation {
     }
 
     if (_rotation != null) {
-      var rotation = _rotation!.value;
-      var anchorPoint = _anchorPoint?.value;
-      _matrix.rotate(
-        Vector3(
-          anchorPoint == null ? 0.0 : anchorPoint.dx,
-          anchorPoint == null ? 0.0 : anchorPoint.dy,
-          1.0,
-        ),
-        radians(rotation * amount),
-      );
+      final rotation = _rotation!.value;
+      final anchorPoint = _anchorPoint?.value ?? Offset.zero;
+      _matrix
+        ..translateByDouble(anchorPoint.dx, anchorPoint.dy, 0, 1)
+        ..rotateZ(radians(rotation * amount))
+        ..translateByDouble(-anchorPoint.dx, -anchorPoint.dy, 0, 1);
     }
 
     if (_rotationY != null) {
