@@ -20,10 +20,8 @@ class SlotsParser {
       reader.beginObject();
       while (reader.hasNext()) {
         if (reader.nextName() == 'p' && reader.peek() == Token.beginObject) {
-          var json = StringBuffer();
           // A slot doesn't take the value of another slot.
-          _copy(reader, json, skipName: 'sid');
-          slots[id] = utf8.encode(json.toString());
+          slots[id] = copyValue(reader, skipName: 'sid');
         } else {
           reader.skipValue();
         }
@@ -32,6 +30,14 @@ class SlotsParser {
     }
     reader.endObject();
     return slots;
+  }
+
+  /// Returns the next value of [reader] as JSON bytes, without the entry named
+  /// [skipName] if it is an object.
+  static List<int> copyValue(JsonReader reader, {String? skipName}) {
+    var json = StringBuffer();
+    _copy(reader, json, skipName: skipName);
+    return utf8.encode(json.toString());
   }
 
   /// Writes the next value of [reader] to [json], numbers as they are written,

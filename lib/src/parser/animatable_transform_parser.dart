@@ -1,17 +1,22 @@
 import 'dart:ui';
 
+import 'package:vector_math/vector_math_64.dart';
+
 import '../composition.dart';
 import '../model/animatable/animatable_double_value.dart';
 import '../model/animatable/animatable_integer_value.dart';
+import '../model/animatable/animatable_orientation_value.dart';
 import '../model/animatable/animatable_path_value.dart';
 import '../model/animatable/animatable_scale_value.dart';
 import '../model/animatable/animatable_split_dimension_path_value.dart';
 import '../model/animatable/animatable_transform.dart';
 import '../model/animatable/animatable_value.dart';
 import '../value/keyframe.dart';
+import '../value/scale_xyz.dart';
 import 'animatable_path_value_parser.dart';
 import 'animatable_value_parser.dart';
 import 'moshi/json_reader.dart';
+import 'slots_parser.dart';
 
 class AnimatableTransformParser {
   AnimatableTransformParser._();
@@ -29,6 +34,7 @@ class AnimatableTransformParser {
     'sa',
     'rx',
     'ry',
+    'or',
   ]);
 
   static AnimatableTransform parse(
@@ -41,6 +47,7 @@ class AnimatableTransformParser {
     AnimatableDoubleValue? rotation;
     AnimatableDoubleValue? rotationX;
     AnimatableDoubleValue? rotationY;
+    AnimatableOrientationValue? orientation;
     AnimatableIntegerValue? opacity;
     AnimatableDoubleValue? startOpacity;
     AnimatableDoubleValue? endOpacity;
@@ -111,6 +118,8 @@ class AnimatableTransformParser {
           rotationX = AnimatableValueParser.parseFloat(reader, composition);
         case 11:
           rotationY = AnimatableValueParser.parseFloat(reader, composition);
+        case 12:
+          orientation = _parseOrientation(reader, composition);
         default:
           reader.skipName();
           reader.skipValue();
@@ -120,6 +129,10 @@ class AnimatableTransformParser {
       reader.endObject();
     }
 
+    // Like lottie-web, for which a transform without "rx" is a 2D one.
+    if (rotationX == null || isOrientationIdentity(orientation)) {
+      orientation = null;
+    }
     if (isAnchorPointIdentity(anchorPoint)) {
       anchorPoint = null;
     }
@@ -151,12 +164,62 @@ class AnimatableTransformParser {
       rotation: rotation,
       rotationX: rotationX,
       rotationY: rotationY,
+      orientation: orientation,
       opacity: opacity,
       startOpacity: startOpacity,
       endOpacity: endOpacity,
       skew: skew,
       skewAngle: skewAngle,
     );
+  }
+
+  /// Parses the orientation of a 3D layer. A value that can't be read is ignored:
+  /// it must not prevent the animation from loading.
+  static AnimatableOrientationValue? _parseOrientation(
+    JsonReader reader,
+    LottieComposition composition,
+  ) {
+    // Read from a copy, as an error leaves the reader in the middle of the value.
+    var json = SlotsParser.copyValue(reader);
+    try {
+      var (:keyframes, :loop) = AnimatableValueParser.parse(
+        JsonReader.fromBytes(json),
+        composition,
+        _orientationParser,
+      );
+      if (keyframes.isNotEmpty &&
+          keyframes.every((k) => k.startValue != null && k.endValue != null)) {
+        return AnimatableOrientationValue.fromKeyframes(keyframes, loop: loop);
+      }
+    } catch (e) {
+      composition.addWarning('Invalid orientation: $e');
+    }
+    return null;
+  }
+
+  static Quaternion _orientationParser(JsonReader reader) {
+    var isArray = reader.peek() == Token.beginArray;
+    if (isArray) {
+      reader.beginArray();
+    }
+    var x = radians(reader.nextDouble());
+    var y = radians(reader.nextDouble());
+    var z = radians(reader.nextDouble());
+    while (reader.hasNext()) {
+      reader.skipValue();
+    }
+    if (isArray) {
+      reader.endArray();
+    }
+    return Quaternion.axisAngle(Vector3(1, 0, 0), -x) *
+        Quaternion.axisAngle(Vector3(0, 1, 0), -y) *
+        Quaternion.axisAngle(Vector3(0, 0, 1), z);
+  }
+
+  static bool isOrientationIdentity(AnimatableOrientationValue? orientation) {
+    return orientation == null ||
+        (orientation.isStatic &&
+            orientation.keyframes.first.startValue == Quaternion.identity());
   }
 
   static bool isAnchorPointIdentity(AnimatablePathValue? anchorPoint) {
@@ -180,7 +243,7 @@ class AnimatableTransformParser {
   static bool isScaleIdentity(AnimatableScaleValue? scale) {
     return scale == null ||
         (scale.isStatic &&
-            scale.keyframes.first.startValue == const Offset(1.0, 1.0));
+            scale.keyframes.first.startValue == const ScaleXYZ(1, 1, 1));
   }
 
   static bool isSkewIdentity(AnimatableDoubleValue? skew) {

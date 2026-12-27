@@ -10,8 +10,10 @@ import '../../model/layer/base_layer.dart';
 import '../../utils.dart';
 import '../../value/keyframe.dart';
 import '../../value/lottie_value_callback.dart';
+import '../../value/scale_xyz.dart';
 import 'base_keyframe_animation.dart';
 import 'double_keyframe_animation.dart';
+import 'orientation_keyframe_animation.dart';
 import 'value_callback_keyframe_animation.dart';
 
 class TransformKeyframeAnimation {
@@ -31,6 +33,7 @@ class TransformKeyframeAnimation {
       _rotation = animatableTransform.rotation?.createAnimation(),
       _rotationX = animatableTransform.rotationX?.createAnimation(),
       _rotationY = animatableTransform.rotationY?.createAnimation(),
+      _orientation = animatableTransform.orientation?.createAnimation(),
       _autoOrient = animatableTransform.isAutoOrient,
       _autoOrientDelta = _autoOrientDeltaFor(animatableTransform),
       _skew = animatableTransform.skew?.createAnimation(),
@@ -56,6 +59,7 @@ class TransformKeyframeAnimation {
   BaseKeyframeAnimation<double, double>? _rotation;
   BaseKeyframeAnimation<double, double>? _rotationX;
   BaseKeyframeAnimation<double, double>? _rotationY;
+  final OrientationKeyframeAnimation? _orientation;
   DoubleKeyframeAnimation? _skew;
   DoubleKeyframeAnimation? _skewAngle;
 
@@ -98,6 +102,7 @@ class TransformKeyframeAnimation {
     layer.addAnimation(_rotation);
     layer.addAnimation(_rotationX);
     layer.addAnimation(_rotationY);
+    layer.addAnimation(_orientation);
     layer.addAnimation(_skew);
     layer.addAnimation(_skewAngle);
   }
@@ -112,6 +117,7 @@ class TransformKeyframeAnimation {
     _rotation?.addUpdateListener(listener);
     _rotationX?.addUpdateListener(listener);
     _rotationY?.addUpdateListener(listener);
+    _orientation?.addUpdateListener(listener);
     _skew?.addUpdateListener(listener);
     _skewAngle?.addUpdateListener(listener);
   }
@@ -126,6 +132,7 @@ class TransformKeyframeAnimation {
     _rotation?.setProgress(progress);
     _rotationX?.setProgress(progress);
     _rotationY?.setProgress(progress);
+    _orientation?.setProgress(progress);
     _skew?.setProgress(progress);
     _skewAngle?.setProgress(progress);
   }
@@ -169,24 +176,29 @@ class TransformKeyframeAnimation {
       }
     }
 
-    if (_rotation != null) {
-      final rotation = _rotation!.value;
-      if (rotation != 0) {
-        _matrix.rotateZ(rotation * pi / 180.0);
-      }
-    }
-
-    // Approximate X/Y rotation as a 2D foreshortening: scale the perpendicular axis by cos(angle).
-    if (_rotationY != null) {
-      final rotationY = _rotationY!.value;
-      if (rotationY != 0) {
-        _matrix.scaleByDouble(cos(radians(rotationY)), 1, 1, 1);
-      }
+    // The rotations of lottie-web, in its order. BaseLayer flattens the matrix
+    // once it is multiplied with the ones of the parents.
+    if (_orientation != null) {
+      _matrix.multiply(
+        Matrix4.compose(Vector3.zero(), _orientation.value, Vector3.all(1)),
+      );
     }
     if (_rotationX != null) {
       final rotationX = _rotationX!.value;
       if (rotationX != 0) {
-        _matrix.scaleByDouble(1, cos(radians(rotationX)), 1, 1);
+        _matrix.rotateX(-radians(rotationX));
+      }
+    }
+    if (_rotationY != null) {
+      final rotationY = _rotationY!.value;
+      if (rotationY != 0) {
+        _matrix.rotateY(-radians(rotationY));
+      }
+    }
+    if (_rotation != null) {
+      final rotation = _rotation!.value;
+      if (rotation != 0) {
+        _matrix.rotateZ(rotation * pi / 180.0);
       }
     }
 
@@ -263,8 +275,10 @@ class TransformKeyframeAnimation {
 
     if (_scale != null) {
       final scale = _scale!.value;
-      if (scale.dx != 1 || scale.dy != 1) {
-        _matrix.scaleByDouble(scale.dx, scale.dy, scale.dx, 1);
+      // A value callback gives no Z.
+      final scaleZ = scale is ScaleXYZ ? scale.dz : 1.0;
+      if (scale.dx != 1 || scale.dy != 1 || scaleZ != 1) {
+        _matrix.scaleByDouble(scale.dx, scale.dy, scaleZ, 1);
       }
     }
 
