@@ -13,6 +13,9 @@ import 'color_keyframe_animation.dart';
 class DropShadowKeyframeAnimation {
   static const double _degToRad = math.pi / 180.0;
 
+  /// Scales the softness to look closer to After Effects, as in lottie-android.
+  static const double _softnessScale = 0.33;
+
   final void Function() listener;
   late final ColorKeyframeAnimation _color;
   late final BaseKeyframeAnimation<double, double> _opacity;
@@ -60,13 +63,12 @@ class DropShadowKeyframeAnimation {
     );
   }
 
-  /// Softness converted with the same radius-to-sigma factor as layer blur.
   double get sigma {
     var radius = _radius.value;
     if (radius <= 0) {
       return 0;
     }
-    return radius * 0.57735 + 0.5;
+    return radius * _softnessScale * 0.57735 + 0.5;
   }
 
   /// Lottie drop-shadow opacity is 0–255. [ValueDelegate] supplies a [Color]

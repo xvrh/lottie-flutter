@@ -16,7 +16,17 @@ class KeyframeParser {
   static const _maxCpValue = 100.0;
   static const _linearInterpolator = Curves.linear;
   static final _pathInterpolatorCache =
-      <(double, double, double, double), Curve>{};
+      <(double, double, double, double), WeakReference<Curve>>{};
+  static final _pathInterpolatorFinalizer =
+      Finalizer<(double, double, double, double)>((key) {
+        // The same curve may have been parsed again since it was collected.
+        if (_pathInterpolatorCache[key]?.target == null) {
+          _pathInterpolatorCache.remove(key);
+        }
+      });
+
+  @visibleForTesting
+  static int get pathInterpolatorCacheLength => _pathInterpolatorCache.length;
 
   static final JsonReaderOptions _names = JsonReaderOptions.of([
     't',
@@ -296,14 +306,14 @@ class KeyframeParser {
   }
 
   static Curve _interpolatorFor(Offset cp1, Offset cp2) {
-    Curve interpolator;
     cp1 = Offset(cp1.dx.clamp(-1, 1), cp1.dy.clamp(-_maxCpValue, _maxCpValue));
     cp2 = Offset(cp2.dx.clamp(-1, 1), cp2.dy.clamp(-_maxCpValue, _maxCpValue));
     var key = (cp1.dx, cp1.dy, cp2.dx, cp2.dy);
 
-    interpolator = _pathInterpolatorCache.putIfAbsent(key, () {
+    var interpolator = _pathInterpolatorCache[key]?.target;
+    if (interpolator == null) {
       try {
-        return PathInterpolator.cubic(cp1.dx, cp1.dy, cp2.dx, cp2.dy);
+        interpolator = PathInterpolator.cubic(cp1.dx, cp1.dy, cp2.dx, cp2.dy);
       } catch (e) {
         debugPrint('DEBUG: Path interpolator error $e');
         //TODO(xha): check the error message for Flutter
@@ -311,7 +321,7 @@ class KeyframeParser {
           // If a control point extends beyond the previous/next point then it will cause the value of the interpolator to no
           // longer monotonously increase. This clips the control point bounds to prevent that from happening.
           // NOTE: this will make the rendered animation behave slightly differently than the original.
-          return PathInterpolator.cubic(
+          interpolator = PathInterpolator.cubic(
             min(cp1.dx, 1.0),
             cp1.dy,
             max(cp2.dx, 0.0),
@@ -319,10 +329,12 @@ class KeyframeParser {
           );
         } else {
           // We failed to create the interpolator. Fall back to linear.
-          return Curves.linear;
+          interpolator = Curves.linear;
         }
       }
-    });
+      _pathInterpolatorCache[key] = WeakReference(interpolator);
+      _pathInterpolatorFinalizer.attach(interpolator, key);
+    }
     return interpolator;
   }
 

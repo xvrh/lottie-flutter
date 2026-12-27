@@ -19,8 +19,8 @@ class LayerEffectCompositor {
     if (radius <= 0) {
       return 0;
     }
-    // Same radius-to-sigma conversion as lottie-android's BlurMaskFilter.
-    return radius * 0.57735 + 0.5;
+    // The BlurMaskFilter of lottie-android takes half of the radius.
+    return radius / 2 * 0.57735 + 0.5;
   }
 
   /// Keeps the offscreen rect inside the canvas clip so a large glow cannot

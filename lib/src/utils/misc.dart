@@ -122,7 +122,7 @@ class MiscUtils {
     KeyPathElementContent content,
   ) {
     if (keyPath.fullyResolvesTo(content.name, depth)) {
-      currentPartialKeyPath = currentPartialKeyPath.addKey(content.name!);
+      currentPartialKeyPath = currentPartialKeyPath.addKey(content.name);
       accumulator.add(currentPartialKeyPath.resolve(content));
     }
   }

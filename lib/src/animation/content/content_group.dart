@@ -239,8 +239,8 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
       return;
     }
 
-    if ('__container' != name && name != null) {
-      currentPartialKeyPath = currentPartialKeyPath.addKey(name!);
+    if ('__container' != name) {
+      currentPartialKeyPath = currentPartialKeyPath.addKey(name);
 
       if (keyPath.fullyResolvesTo(name, depth)) {
         accumulator.add(currentPartialKeyPath.resolve(this));

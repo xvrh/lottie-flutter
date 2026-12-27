@@ -128,13 +128,9 @@ class TextLayer extends BaseLayer {
   @override
   Rect getBounds(Matrix4 parentMatrix, {required bool applyParents}) {
     super.getBounds(parentMatrix, applyParents: applyParents);
-    // TODO: use the correct text bounds.
-    return Rect.fromLTWH(
-      0,
-      0,
-      _composition.bounds.width.toDouble(),
-      _composition.bounds.height.toDouble(),
-    );
+    // The text is not measured: these are the bounds of the whole composition, at
+    // the size it is being drawn. Nothing shows outside of them.
+    return lottieDrawable.compositionLayer.clipRect;
   }
 
   @override
@@ -720,16 +716,14 @@ class TextLayer extends BaseLayer {
       text: TextSpan(text: '', style: textStyle),
       textDirection: _textDirection,
     );
-    var i = 0;
-    for (var c in textLine) {
+    for (var (i, c) in textLine.indexed) {
       double currentCharWidth;
       if (usingGlyphs) {
         var characterHash = FontCharacter.hashFor(c, font.family, font.style);
         var character = _composition.characters[characterHash];
-        if (character == null) {
-          continue;
-        }
-        currentCharWidth = character.width * fontScale + tracking;
+        currentCharWidth = character == null
+            ? 0.0
+            : character.width * fontScale + tracking;
       } else {
         textPainter.text = TextSpan(text: c, style: textStyle);
         textPainter.layout();
@@ -773,7 +767,7 @@ class TextLayer extends BaseLayer {
             currentLineStartIndex,
             currentWordStartIndex - 1,
           );
-          var trimmed = substr.trim(' '.characters);
+          var trimmed = substr.trimTrailing(' '.characters);
           var trimmedSpace = (substr.length - trimmed.length) * spaceWidth;
           subLine.set(
             trimmed,
@@ -783,7 +777,6 @@ class TextLayer extends BaseLayer {
           currentLineWidth = currentWordWidth;
         }
       }
-      ++i;
     }
     if (currentLineWidth > 0) {
       var line = _ensureEnoughSubLines(++lineCount);

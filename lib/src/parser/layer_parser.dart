@@ -326,8 +326,8 @@ class LayerParser {
         'Convert your Illustrator layers to shape layers.',
       );
     }
+    transform ??= AnimatableTransform();
     if (autoOrient) {
-      transform ??= AnimatableTransform();
       transform.isAutoOrient = autoOrient;
     }
 
@@ -340,7 +340,7 @@ class LayerParser {
       parentId: parentId,
       refId: refId,
       masks: masks,
-      transform: transform!,
+      transform: transform,
       solidWidth: solidWidth,
       solidHeight: solidHeight,
       solidColor: solidColor,
