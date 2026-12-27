@@ -248,6 +248,11 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     var blur = _blurSigmas();
     var shadow = _visibleShadow();
     var hasEffect = blur.$1 > 0.01 || blur.$2 > 0.01 || shadow != null;
+    if (hasEffect && alpha == 0) {
+      // The offscreen buffers of the effects would show nothing.
+      _recordRenderTime(L.endSection(_drawTraceName));
+      return;
+    }
     if (!hasMatteOnThisLayer() &&
         !hasMasksOnThisLayer() &&
         blendMode == null &&
@@ -266,14 +271,19 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       L.endSection('Layer#computeBounds');
       _matrix.preConcat(transform.getMatrix());
       if (!bounds.isEmpty) {
-        _drawLayerEffects(
+        var picture = _record(
+          (target) => drawLayer(target, _matrix, parentAlpha: 255),
+        );
+        _compositeEffects(
           canvas,
           bounds,
-          alpha,
+          picture,
+          alpha: alpha,
           sigmaX: blur.$1,
           sigmaY: blur.$2,
           shadow: shadow,
         );
+        picture.dispose();
       }
       _recordRenderTime(L.endSection(_drawTraceName));
       return;
@@ -282,7 +292,12 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     L.beginSection('Layer#computeBounds');
     var bounds = getBounds(_matrix, applyParents: false);
 
-    bounds = _intersectBoundsWithMatte(bounds, parentMatrix);
+    var effectPadding = hasEffect ? _effectPadding(blur, shadow) : 0.0;
+    bounds = _intersectBoundsWithMatte(
+      bounds,
+      parentMatrix,
+      padding: effectPadding,
+    );
 
     _matrix.preConcat(transform.getMatrix());
     bounds = _intersectBoundsWithMask(bounds, _matrix);
@@ -290,16 +305,17 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     L.endSection('Layer#computeBounds');
 
     var contentBounds = bounds;
-    if (hasEffect) {
+    if (hasEffect && !bounds.isEmpty) {
       bounds = LayerEffectCompositor.limitToClip(
         canvas,
-        contentBounds.inflate(_effectPadding(blur, shadow)),
+        contentBounds.inflate(effectPadding),
       );
     }
 
     if (!bounds.isEmpty) {
       L.beginSection('Layer#saveLayer');
-      _contentPaint.setAlpha(255);
+      // The opacity of a layer applies after its effects.
+      _contentPaint.setAlpha(hasEffect ? alpha : 255);
       _contentPaint.blendMode = blendMode ?? ui.BlendMode.srcOver;
       _contentPaint.imageFilter = null;
       canvas.saveLayer(bounds, _contentPaint);
@@ -311,17 +327,18 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         // Masks, then effects, then the track matte. A track matte has to see
         // the already-blurred pixels, or a highlight is clipped away before
         // the blur can spread through the matte shape.
-        var recorder = ui.PictureRecorder();
-        _drawContentAndMasks(Canvas(recorder), contentBounds, alpha: alpha);
-        var picture = recorder.endRecording();
-        _drawLayerEffects(
+        var picture = _record((target) {
+          _contentPaint.setAlpha(255);
+          _drawContentAndMasks(target, contentBounds, alpha: 255);
+        });
+        _compositeEffects(
           canvas,
           contentBounds,
-          alpha,
+          picture,
+          alpha: 255,
           sigmaX: blur.$1,
           sigmaY: blur.$2,
           shadow: shadow,
-          recorded: picture,
         );
         picture.dispose();
         if (hasMatteOnThisLayer()) {
@@ -453,7 +470,12 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     return bounds;
   }
 
-  Rect _intersectBoundsWithMatte(Rect bounds, Matrix4 matrix) {
+  /// The [padding] is how far the effects of the layer spread around it.
+  Rect _intersectBoundsWithMatte(
+    Rect bounds,
+    Matrix4 matrix, {
+    required double padding,
+  }) {
     if (!hasMatteOnThisLayer()) {
       return bounds;
     }
@@ -464,7 +486,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       return bounds;
     }
     var matteBounds = _matteLayer!.getBounds(matrix, applyParents: true);
-    var intersects = bounds.intersect(matteBounds);
+    var intersects = bounds.inflate(padding).intersect(matteBounds);
     if (intersects.isEmpty) {
       return Rect.zero;
     }
@@ -805,78 +827,66 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     );
   }
 
-  void _drawLayerEffects(
-    Canvas canvas,
-    Rect bounds,
-    int alpha, {
-    required double sigmaX,
-    required double sigmaY,
-    required LayerShadow? shadow,
-    ui.Picture? recorded,
-  }) {
-    var picture = recorded;
-    if (picture == null) {
-      var recorder = ui.PictureRecorder();
-      drawLayer(Canvas(recorder), _matrix, parentAlpha: alpha);
-      picture = recorder.endRecording();
-    }
-    _compositeEffects(
-      canvas,
-      bounds,
-      picture,
-      sigmaX: sigmaX,
-      sigmaY: sigmaY,
-      shadow: shadow,
-    );
-    if (recorded == null) {
-      picture.dispose();
-    }
-  }
-
+  /// Draws the [picture] of a layer with its effects, then its opacity.
   void _compositeEffects(
     Canvas canvas,
     Rect bounds,
     ui.Picture picture, {
+    required int alpha,
     required double sigmaX,
     required double sigmaY,
     required LayerShadow? shadow,
   }) {
     var hasBlur = sigmaX > 0.01 || sigmaY > 0.01;
     if (shadow == null) {
-      _blurPicture(canvas, bounds, picture, sigmaX, sigmaY);
-      return;
-    }
-    if (!hasBlur) {
-      _shadowThenContent(canvas, bounds, picture, shadow);
+      _blurPicture(canvas, bounds, picture, sigmaX, sigmaY, alpha: alpha);
       return;
     }
 
-    // After Effects applies the effect stack top to bottom.
-    if (layerModel.blurPrecedesShadow) {
-      var blurred = _record(
+    if (hasBlur && !layerModel.blurPrecedesShadow) {
+      // After Effects applies the effect stack top to bottom.
+      var shadowed = _record(
+        (target) => _shadowThenContent(target, bounds, picture, shadow),
+      );
+      _blurPicture(
+        canvas,
+        _boundsIncludingShadow(bounds, shadow),
+        shadowed,
+        sigmaX,
+        sigmaY,
+        alpha: alpha,
+      );
+      shadowed.dispose();
+      return;
+    }
+
+    var contentBounds = bounds;
+    ui.Picture? blurred;
+    if (hasBlur) {
+      blurred = _record(
         (target) => _blurPicture(target, bounds, picture, sigmaX, sigmaY),
       );
-      _shadowThenContent(
-        canvas,
-        bounds.inflate(max(sigmaX, sigmaY) * 3),
-        blurred,
-        shadow,
-      );
-      blurred.dispose();
-      return;
+      contentBounds = bounds.inflate(max(sigmaX, sigmaY) * 3);
     }
-
-    var shadowed = _record(
-      (target) => _shadowThenContent(target, bounds, picture, shadow),
-    );
-    _blurPicture(
-      canvas,
-      _boundsIncludingShadow(bounds, shadow),
-      shadowed,
-      sigmaX,
-      sigmaY,
-    );
-    shadowed.dispose();
+    var isTranslucent = alpha < 255;
+    if (isTranslucent) {
+      // Otherwise the shadow would show through the content.
+      _effectPaint
+        ..imageFilter = null
+        ..setAlpha(alpha);
+      canvas.saveLayer(
+        LayerEffectCompositor.limitToClip(
+          canvas,
+          _boundsIncludingShadow(contentBounds, shadow),
+        ),
+        _effectPaint,
+      );
+    }
+    _shadowThenContent(canvas, contentBounds, blurred ?? picture, shadow);
+    if (isTranslucent) {
+      canvas.restore();
+    }
+    blurred?.dispose();
   }
 
   ui.Picture _record(void Function(Canvas canvas) draw) {
@@ -890,11 +900,14 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     Rect bounds,
     ui.Picture picture,
     double sigmaX,
-    double sigmaY,
-  ) {
+    double sigmaY, {
+    int alpha = 255,
+  }) {
+    _effectPaint.setAlpha(alpha);
     LayerEffectCompositor.drawBlurred(
       canvas: canvas,
-      contentBounds: bounds.inflate(max(sigmaX, sigmaY) * 3),
+      contentBounds: bounds,
+      spread: max(sigmaX, sigmaY) * 3,
       filter: _blurFilter(sigmaX, sigmaY),
       paint: _effectPaint,
       drawContent: (target) {

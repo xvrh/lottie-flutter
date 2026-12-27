@@ -39,7 +39,7 @@ void main() {
   });
 
   testWidgets('gaussian blur spreads past the shape', (tester) async {
-    await _pumpLottie(tester, _bytes(_blurAnimation(20)));
+    await _pumpLottie(tester, _bytes(_blurAnimation(40)));
     var pixels = await _pixels(tester);
     var center = _pixel(pixels, 50, 50);
     var halo = _pixel(pixels, 50, 28);
@@ -142,6 +142,109 @@ void main() {
     expect(center, lessThan(80));
     expect(edge, lessThan(center));
   });
+
+  testWidgets('a blur does not fade at the edge of the canvas', (tester) async {
+    var layer = _solid(left: -100, width: 300, effects: [_gaussianBlur(20)]);
+    await _pumpLottie(tester, _bytes(_composition([layer])));
+    var pixels = await _pixels(tester);
+
+    for (var x in [0, 5, 95, 99]) {
+      expect(_pixel(pixels, x, 50).a, closeTo(_pixel(pixels, 50, 50).a, 1));
+    }
+  });
+
+  testWidgets('a blur spreads in from outside of the canvas', (tester) async {
+    // The shape ends 2 pixels before the canvas.
+    var layer = _shape(effects: [_gaussianBlur(40)]);
+    layer['ks'] = _transform(position: [-12, 50, 0]);
+    await _pumpLottie(tester, _bytes(_composition([layer])));
+    var pixels = await _pixels(tester);
+
+    expect(_pixel(pixels, 0, 50).a, greaterThan(40));
+    expect(_pixel(pixels, 60, 50).a, 0);
+  });
+
+  for (var isMasked in [false, true]) {
+    testWidgets('a shadow does not show through a translucent layer '
+        '(masked: $isMasked)', (tester) async {
+      var layer = _shape(effects: [_dropShadow(distance: 5)]);
+      layer['ks'] = _transform(opacity: 50);
+      if (isMasked) {
+        layer['masksProperties'] = [_mask(100, 100)];
+      }
+      await _pumpLottie(tester, _bytes(_composition([layer])));
+      var pixels = await _pixels(tester);
+
+      // White at 50%, with premultiplied alpha.
+      var content = _pixel(pixels, 55, 55);
+      expect(content.a, closeTo(127, 1));
+      expect(content.r, closeTo(127, 1));
+      var shadow = _pixel(pixels, 62, 55);
+      expect(shadow.a, closeTo(127, 3));
+      expect(shadow.r, 0);
+    });
+  }
+
+  testWidgets('a shadow falls inside of a matte next to its layer', (
+    tester,
+  ) async {
+    await _pumpLottie(
+      tester,
+      _bytes(
+        _composition([
+          _solid(left: 50, width: 50)..['td'] = 1,
+          _solid(left: 20, width: 20, effects: [_dropShadow(distance: 40)])
+            ..['tt'] = 1,
+        ]),
+      ),
+    );
+    var pixels = await _pixels(tester);
+
+    expect(_pixel(pixels, 30, 50).a, 0);
+    expect(_pixel(pixels, 70, 50).a, greaterThan(250));
+  });
+
+  for (var (name, effect) in [
+    ('blur', (List<String> path) => ValueDelegate.blurRadius(path, value: 20)),
+    (
+      'drop shadow',
+      (List<String> path) => ValueDelegate.dropShadow(
+        path,
+        value: const DropShadow(
+          color: Color(0xff000000),
+          direction: 90,
+          distance: 20,
+          radius: 5,
+        ),
+      ),
+    ),
+  ]) {
+    for (var shape in ['Fill', 'Stroke', 'Gradient']) {
+      testWidgets('a $name delegate on a ${shape.toLowerCase()} applies to its '
+          'layer', (tester) async {
+        var bytes = _bytes(_composition([_shape(paint: shape)]));
+        await _pumpLottie(tester, bytes);
+        var plain = await _pixels(tester);
+
+        Future<ByteData> withDelegate(List<String> path) async {
+          await _pumpLottie(
+            tester,
+            bytes,
+            delegates: LottieDelegates(values: [effect(path)]),
+          );
+          return _pixels(tester);
+        }
+
+        var onShape = await withDelegate(['shape', 'Group', shape]);
+        var onLayer = await withDelegate(['shape']);
+        var onAll = await withDelegate(['**']);
+
+        expect(onShape.buffer.asUint8List(), isNot(plain.buffer.asUint8List()));
+        expect(onShape.buffer.asUint8List(), onLayer.buffer.asUint8List());
+        expect(onAll.buffer.asUint8List(), onLayer.buffer.asUint8List());
+      });
+    }
+  }
 }
 
 Future<void> _pumpLottie(
@@ -271,7 +374,7 @@ Map<String, Object?> _strokeEffect() {
   return {'ty': 5, 'nm': 'Stroke', 'en': 1, 'ef': <Object?>[]};
 }
 
-Map<String, Object?> _dropShadow() {
+Map<String, Object?> _dropShadow({num distance = 20}) {
   return {
     'ty': 25,
     'nm': 'Drop Shadow',
@@ -298,7 +401,7 @@ Map<String, Object?> _dropShadow() {
       {
         'ty': 0,
         'nm': 'Distance',
-        'v': {'a': 0, 'k': 20},
+        'v': {'a': 0, 'k': distance},
       },
       {
         'ty': 0,
@@ -316,42 +419,65 @@ Map<String, Object?> _dropShadow() {
 
 Map<String, Object?> _maskedBlur() {
   var layer = _shape(effects: [_gaussianBlur(24)]);
-  layer['masksProperties'] = [
-    {
-      'inv': false,
-      'mode': 'a',
-      'pt': {
-        'a': 0,
-        'k': {
-          'i': [
-            [0, 0],
-            [0, 0],
-            [0, 0],
-            [0, 0],
-          ],
-          'o': [
-            [0, 0],
-            [0, 0],
-            [0, 0],
-            [0, 0],
-          ],
-          'v': [
-            [0, 0],
-            [50, 0],
-            [50, 100],
-            [0, 100],
-          ],
-          'c': true,
-        },
-      },
-      'o': {'a': 0, 'k': 100},
-      'nm': 'Mask 1',
-    },
-  ];
+  layer['masksProperties'] = [_mask(50, 100)];
   return _composition([layer]);
 }
 
-Map<String, Object?> _shape({List<Map<String, Object?>> effects = const []}) {
+/// A mask that keeps the top left of the layer's parent.
+Map<String, Object?> _mask(num width, num height) {
+  var flat = [
+    for (var i = 0; i < 4; i++) [0, 0],
+  ];
+  return {
+    'inv': false,
+    'mode': 'a',
+    'pt': {
+      'a': 0,
+      'k': {
+        'i': flat,
+        'o': flat,
+        'v': [
+          [0, 0],
+          [width, 0],
+          [width, height],
+          [0, height],
+        ],
+        'c': true,
+      },
+    },
+    'o': {'a': 0, 'k': 100},
+    'nm': 'Mask 1',
+  };
+}
+
+/// As high as the composition.
+Map<String, Object?> _solid({
+  required int left,
+  required int width,
+  List<Map<String, Object?>> effects = const [],
+}) {
+  return {
+    'ddd': 0,
+    'ty': 1,
+    'nm': 'solid',
+    'sr': 1,
+    'ks': _transform(position: [left, 0, 0]),
+    'ao': 0,
+    if (effects.isNotEmpty) 'ef': effects,
+    'sw': width,
+    'sh': 100,
+    'sc': '#ffffff',
+    'ip': 0,
+    'op': 30,
+    'st': 0,
+    'bm': 0,
+  };
+}
+
+Map<String, Object?> _shape({
+  List<Map<String, Object?>> effects = const [],
+  String paint = 'Fill',
+}) {
   return {
     'ddd': 0,
     'ind': 1,
@@ -380,16 +506,7 @@ Map<String, Object?> _shape({List<Map<String, Object?>> effects = const []}) {
             'r': {'a': 0, 'k': 0},
             'nm': 'Rect',
           },
-          {
-            'ty': 'fl',
-            'c': {
-              'a': 0,
-              'k': [1, 1, 1, 1],
-            },
-            'o': {'a': 0, 'k': 100},
-            'r': 1,
-            'nm': 'Fill',
-          },
+          _paint(paint),
           {
             'ty': 'tr',
             'p': {
@@ -420,6 +537,49 @@ Map<String, Object?> _shape({List<Map<String, Object?>> effects = const []}) {
   };
 }
 
+Map<String, Object?> _paint(String name) {
+  var white = {
+    'a': 0,
+    'k': [1, 1, 1, 1],
+  };
+  return {
+    // The parser needs the type first.
+    ...switch (name) {
+      'Fill' => {'ty': 'fl', 'c': white, 'r': 1},
+      'Stroke' => {
+        'ty': 'st',
+        'c': white,
+        'w': {'a': 0, 'k': 6},
+        'lc': 1,
+        'lj': 1,
+        'ml': 4,
+      },
+      _ => {
+        'ty': 'gf',
+        't': 1,
+        'r': 1,
+        'g': {
+          'p': 2,
+          'k': {
+            'a': 0,
+            'k': [0, 1, 1, 1, 1, 1, 0, 0],
+          },
+        },
+        's': {
+          'a': 0,
+          'k': [-10, 0],
+        },
+        'e': {
+          'a': 0,
+          'k': [10, 0],
+        },
+      },
+    },
+    'nm': name,
+    'o': {'a': 0, 'k': 100},
+  };
+}
+
 Map<String, Object?> _precomp({
   required String name,
   required String refId,
@@ -444,18 +604,19 @@ Map<String, Object?> _precomp({
   };
 }
 
-Map<String, Object?> _transform({List<num> position = const [50, 50, 0]}) {
+Map<String, Object?> _transform({
+  List<num> position = const [50, 50, 0],
+  List<num> scale = const [100, 100, 100],
+  num opacity = 100,
+}) {
   return {
-    'o': {'a': 0, 'k': 100},
+    'o': {'a': 0, 'k': opacity},
     'r': {'a': 0, 'k': 0},
     'p': {'a': 0, 'k': position},
     'a': {
       'a': 0,
       'k': [0, 0, 0],
     },
-    's': {
-      'a': 0,
-      'k': [100, 100, 100],
-    },
+    's': {'a': 0, 'k': scale},
   };
 }

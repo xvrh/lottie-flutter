@@ -265,6 +265,10 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
         )..addUpdateListener(invalidate);
         layer.addAnimation(_colorCallbackAnimation);
       }
+    } else if (property == LottieProperty.blurRadius ||
+        property == LottieProperty.dropShadow) {
+      // The effects apply to the whole layer.
+      layer.addValueCallback(property, callback);
     }
   }
 }

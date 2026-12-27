@@ -23,9 +23,12 @@ class LayerEffectCompositor {
     return radius / 2 * 0.57735 + 0.5;
   }
 
-  /// Keeps the offscreen rect inside the canvas clip so a large glow cannot
-  /// allocate a texture bigger than the animation.
-  static Rect limitToClip(Canvas canvas, Rect bounds) {
+  /// Keeps the offscreen rect near the canvas clip so a large glow cannot
+  /// allocate a texture much bigger than the animation.
+  ///
+  /// The pixels up to [reach] outside of the clip are kept: once blurred, they
+  /// show inside of it.
+  static Rect limitToClip(Canvas canvas, Rect bounds, {double reach = 0}) {
     if (bounds.isEmpty) {
       return Rect.zero;
     }
@@ -33,7 +36,7 @@ class LayerEffectCompositor {
     if (clip.width > 100000 || clip.height > 100000) {
       return bounds;
     }
-    var limited = bounds.intersect(clip);
+    var limited = bounds.intersect(clip.inflate(reach));
     if (limited.isEmpty) {
       return Rect.zero;
     }
@@ -43,11 +46,16 @@ class LayerEffectCompositor {
   static void drawBlurred({
     required Canvas canvas,
     required Rect contentBounds,
+    required double spread,
     required ImageFilter filter,
     required Paint paint,
     required void Function(Canvas canvas) drawContent,
   }) {
-    var bounds = limitToClip(canvas, contentBounds);
+    var bounds = limitToClip(
+      canvas,
+      contentBounds.inflate(spread),
+      reach: spread,
+    );
     if (bounds.isEmpty) {
       return;
     }
@@ -76,7 +84,11 @@ class LayerEffectCompositor {
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     var spread = math.max(sigma * 3, 1.0);
-    var localBounds = limitToClip(canvas, contentBounds.inflate(spread));
+    var localBounds = limitToClip(
+      canvas,
+      contentBounds.inflate(spread),
+      reach: spread,
+    );
     if (localBounds.isEmpty) {
       canvas.restore();
       return;

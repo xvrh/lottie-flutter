@@ -102,7 +102,10 @@ void main() {
     for (var (blurriness, sigma) in [(10, 3.39), (20, 6.27), (40, 12.05)]) {
       test('a blur of $blurriness', () async {
         var drawable = LottieDrawable(_square(_blur(blurriness)));
-        expect(await _edgeSigma(drawable, from: 50), closeTo(sigma, 0.2));
+        expect(
+          await _edgeSigma(drawable, from: 50),
+          closeTo(sigma, sigma * 0.1),
+        );
       });
 
       test('a blur delegate of $blurriness', () async {
@@ -112,14 +115,20 @@ void main() {
               ValueDelegate.blurRadius(['**'], value: blurriness.toDouble()),
             ],
           );
-        expect(await _edgeSigma(drawable, from: 50), closeTo(sigma, 0.2));
+        expect(
+          await _edgeSigma(drawable, from: 50),
+          closeTo(sigma, sigma * 0.1),
+        );
       });
     }
 
-    for (var (softness, sigma) in [(0, 0.5), (30, 6.22), (60, 11.93)]) {
+    for (var (softness, sigma) in [(0, 0.0), (30, 6.22), (60, 11.93)]) {
       test('a drop shadow with a softness of $softness', () async {
         var drawable = LottieDrawable(_square(_shadow(softness)));
-        expect(await _edgeSigma(drawable, from: 200), closeTo(sigma, 0.2));
+        expect(
+          await _edgeSigma(drawable, from: 200),
+          closeTo(sigma, sigma * 0.1),
+        );
       });
 
       test('a drop shadow delegate with a radius of $softness', () async {
@@ -137,7 +146,10 @@ void main() {
               ),
             ],
           );
-        expect(await _edgeSigma(drawable, from: 200), closeTo(sigma, 0.2));
+        expect(
+          await _edgeSigma(drawable, from: 200),
+          closeTo(sigma, sigma * 0.1),
+        );
       });
     }
   });

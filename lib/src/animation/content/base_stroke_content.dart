@@ -353,6 +353,10 @@ abstract class BaseStrokeContent
             )..addUpdateListener(onUpdateListener);
         layer.addAnimation(_colorFilterAnimation);
       }
+    } else if (property == LottieProperty.blurRadius ||
+        property == LottieProperty.dropShadow) {
+      // The effects apply to the whole layer.
+      layer.addValueCallback(property, callback);
     }
   }
 }
