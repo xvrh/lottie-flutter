@@ -47,8 +47,8 @@ class ShapeKeyframeAnimation extends BaseKeyframeAnimation<ShapeData, Path> {
             keyframe.endFrame,
             startPath,
             endShapeData == null ? startPath : endPath,
-            keyframeProgress,
             getLinearCurrentKeyframeProgress(),
+            keyframeProgress,
             progress,
           ) ??
           _tempPath;

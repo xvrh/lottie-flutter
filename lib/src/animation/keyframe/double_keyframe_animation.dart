@@ -18,8 +18,8 @@ class DoubleKeyframeAnimation extends KeyframeAnimation<double> {
         keyframe.endFrame,
         keyframe.startValue,
         keyframe.endValue,
-        keyframeProgress,
         getLinearCurrentKeyframeProgress(),
+        keyframeProgress,
       );
       if (value != null) {
         return value;

@@ -20,8 +20,8 @@ class IntegerKeyframeAnimation extends KeyframeAnimation<int> {
         keyframe.endFrame,
         keyframe.startValue,
         endValue,
-        keyframeProgress,
         getLinearCurrentKeyframeProgress(),
+        keyframeProgress,
       );
       if (value != null) {
         return value;
