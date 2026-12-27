@@ -13,6 +13,9 @@ import 'color_keyframe_animation.dart';
 class DropShadowKeyframeAnimation {
   static const double _degToRad = math.pi / 180.0;
 
+  /// Scales the softness to look closer to After Effects, as in lottie-android.
+  static const double _softnessScale = 0.33;
+
   final void Function() listener;
   late final ColorKeyframeAnimation _color;
   late final BaseKeyframeAnimation<double, double> _opacity;
@@ -59,7 +62,7 @@ class DropShadowKeyframeAnimation {
     var color = baseColor.withAlpha(opacity);
     var radius = _radius.value;
 
-    var sigma = radius * 0.57735 + 0.5;
+    var sigma = radius * _softnessScale * 0.57735 + 0.5;
 
     var paint = _paint;
     paint ??= _paint = Paint()

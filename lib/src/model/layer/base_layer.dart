@@ -614,7 +614,8 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     if (blurMaskFilterRadius == radius) {
       return blurMaskFilter;
     }
-    var sigma = radius * 0.57735 + 0.5;
+    // The BlurMaskFilter of lottie-android takes half of the radius.
+    var sigma = radius / 2 * 0.57735 + 0.5;
     blurMaskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
     blurMaskFilterRadius = radius;
     return blurMaskFilter;
