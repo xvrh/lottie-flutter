@@ -9,6 +9,7 @@
 - Clamp an opacity out of the 0-100% range, e.g. after an overshooting ease, instead of drawing a mask or a pre-composition with another transparency
 - Fix an animation failing to load when the base64 of an inline image is wrapped over several lines
 - Fix a crash (`Bad state: No element`) when a position is animated between two points so close that the path between them has no length
+- Fix a dotLottie 2.0 file failing to load without a custom decoder when a theme or a state machine comes before the animation in the archive
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
