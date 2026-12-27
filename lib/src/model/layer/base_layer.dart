@@ -644,7 +644,8 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         accumulator.add(matteCurrentPartialKeyPath.resolve(matteLayer));
       }
 
-      if (keyPath.propagateToChildren(name, depth)) {
+      if (keyPath.matches(matteLayer.name, depth) &&
+          keyPath.propagateToChildren(matteLayer.name, depth)) {
         var newDepth = depth + keyPath.incrementDepthBy(matteLayer.name, depth);
         matteLayer.resolveChildKeyPath(
           keyPath,
