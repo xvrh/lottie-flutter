@@ -459,6 +459,139 @@ void main() {
     );
     expect(RenderCache.raster.store.imageCount, 2);
   });
+
+  testWidgets(
+    'Raster cache does not throw when a kept-alive PageView item jumps off-screen mid-tick',
+    (tester) async {
+      var composition = LottieComposition.parseJsonBytes(
+        File('example/assets/lottiefiles/bell.json').readAsBytesSync(),
+      );
+
+      var pageController = PageController(initialPage: 1);
+      addTearDown(pageController.dispose);
+
+      await tester.pumpWidget(
+        _boilerplate(
+          PageView.builder(
+            controller: pageController,
+            itemCount: 3,
+            itemBuilder: (context, index) {
+              if (index == 1) {
+                return _KeptAliveLottiePage(composition: composition);
+              }
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      );
+      expect(RenderCache.raster.store.imageCount, 1);
+
+      // Establish Ticker._startTime on page 1.
+      await tester.pump(const Duration(milliseconds: 16));
+
+      // Jump page 1 into _keepAliveBucket (Matrix4.zero -> Offset(NaN, NaN))
+      // on the same frame the ticker advances.
+      pageController.jumpToPage(0);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      // Returning to page 1 continues painting and reusing the raster cache.
+      pageController.jumpToPage(1);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      expect(RenderCache.raster.store.imageCount, greaterThanOrEqualTo(1));
+    },
+  );
+
+  testWidgets(
+    'Raster cache falls back cleanly under zero, sub-pixel, and empty bounds',
+    (tester) async {
+      var composition = LottieComposition.parseJsonBytes(
+        File('example/assets/lottiefiles/a_mountain.json').readAsBytesSync(),
+      );
+
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Zero-sized box -> 0x0 destination size.
+      await tester.pumpWidget(
+        Center(
+          child: SizedBox.shrink(
+            child: RawLottie(
+              progress: 0.5,
+              composition: composition,
+              renderCache: RenderCache.raster,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(RenderCache.raster.store.imageCount, 0);
+
+      // Singular zero scale -> non-finite or zero global bounds.
+      var scaleNotifier = ValueNotifier<double>(0.0);
+      addTearDown(scaleNotifier.dispose);
+
+      await tester.pumpWidget(
+        Center(
+          child: ValueListenableBuilder<double>(
+            valueListenable: scaleNotifier,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: RawLottie(
+              progress: 0.5,
+              composition: composition,
+              width: 100,
+              height: 100,
+              renderCache: RenderCache.raster,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(RenderCache.raster.store.imageCount, 0);
+
+      // Sub-pixel scale where rounded pixel dimensions become 0x0.
+      scaleNotifier.value = 0.001;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(RenderCache.raster.store.imageCount, 0);
+
+      // Restoring a valid scale populates the raster cache normally.
+      scaleNotifier.value = 1.0;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(RenderCache.raster.store.imageCount, 1);
+    },
+  );
+}
+
+class _KeptAliveLottiePage extends StatefulWidget {
+  final LottieComposition composition;
+
+  const _KeptAliveLottiePage({required this.composition});
+
+  @override
+  State<_KeptAliveLottiePage> createState() => _KeptAliveLottiePageState();
+}
+
+class _KeptAliveLottiePageState extends State<_KeptAliveLottiePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Center(
+      child: Lottie(
+        composition: widget.composition,
+        width: 100,
+        height: 100,
+        renderCache: RenderCache.raster,
+      ),
+    );
+  }
 }
 
 Widget _boilerplate(Widget widget) {
