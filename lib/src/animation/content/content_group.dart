@@ -195,6 +195,20 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
     }
   }
 
+  /// Adds the contents that this group and its subgroups draw to [drawings].
+  void collectDrawings(List<DrawingContent> drawings) {
+    if (_hidden) {
+      return;
+    }
+    for (var content in _contents) {
+      if (content is ContentGroup) {
+        content.collectDrawings(drawings);
+      } else if (content is DrawingContent) {
+        drawings.add(content);
+      }
+    }
+  }
+
   bool hasTwoOrMoreDrawableContent() {
     var drawableContentCount = 0;
     for (var i = 0; i < _contents.length; i++) {

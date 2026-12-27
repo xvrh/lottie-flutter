@@ -1,4 +1,7 @@
 ## 3.9.0
+- Draw the Gaussian Blur and Drop Shadow effects on the layer as a whole, like After Effects and lottie-web, instead of on each of its shapes. They now also apply to texts, images, solids and pre-compositions, follow the masks and the opacity of the layer, spread inside its track matte, and are drawn in the order of the effects. A horizontal or vertical blur is supported
+- **Breaking:** `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow` apply to the whole layer, even when the key path targets one of its fills or strokes. A key path can now also target the layer itself, e.g. `['Layer']`, but not a pre-composition
+- Fix a blur staying on a fill after its `ValueDelegate.blurRadius` is removed
 - Add `LottieDelegates.textDirection` and `LottieDelegates.textStyleForRange`: when either is set, text is laid out as whole paragraphs with the app's fonts, so right-to-left and connected scripts such as Arabic and Persian render correctly, and ranges of the text can be styled
 - Fix time-remapped pre-compositions playing a hair early, which could leave a dot for a frame where a trimmed stroke with round caps closes. Like lottie-web, a remap past the end of its pre-composition now shows nothing instead of the last frame
 - Support the `loopOut()` and `loopIn()` expressions (`cycle`, `pingpong`, `offset` and `continue`), without a JavaScript engine: a looping property, like the time remapping of a pre-composition or an opacity, no longer stops on its last keyframe
@@ -16,6 +19,7 @@
 - Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
+- Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
 
 ## 3.8.2

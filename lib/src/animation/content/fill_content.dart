@@ -5,16 +5,14 @@ import 'package:vector_math/vector_math_64.dart';
 import '../../l.dart';
 import '../../lottie_drawable.dart';
 import '../../lottie_property.dart';
-import '../../model/content/drop_shadow_effect.dart';
 import '../../model/content/shape_fill.dart';
 import '../../model/key_path.dart';
 import '../../model/layer/base_layer.dart';
+import '../../model/layer/layer_effect.dart';
 import '../../utils.dart';
 import '../../utils/misc.dart';
-import '../../value/drop_shadow.dart';
 import '../../value/lottie_value_callback.dart';
 import '../keyframe/base_keyframe_animation.dart';
-import '../keyframe/drop_shadow_keyframe_animation.dart';
 import '../keyframe/value_callback_keyframe_animation.dart';
 import 'content.dart';
 import 'drawing_content.dart';
@@ -30,28 +28,16 @@ class FillContent implements DrawingContent, KeyPathElementContent {
   late final BaseKeyframeAnimation<int, int> _opacityAnimation;
   BaseKeyframeAnimation<ColorFilter, ColorFilter?>? _colorFilterAnimation;
   final LottieDrawable lottieDrawable;
-  BaseKeyframeAnimation<double, double>? _blurAnimation;
-  DropShadowKeyframeAnimation? dropShadowAnimation;
+
+  /// Set by the layer while it draws, when this fill is all that it draws.
+  FillEffect? effect;
 
   @override
   String? get name => _fill.name;
 
-  FillContent(this.lottieDrawable, this.layer, this._fill) {
-    var blurEffect = layer.blurEffect;
-    if (blurEffect != null) {
-      _blurAnimation = blurEffect.blurriness.createAnimation()
-        ..addUpdateListener(onValueChanged);
-      layer.addAnimation(_blurAnimation);
-    }
-    var dropShadowEffect = layer.dropShadowEffect;
-    if (dropShadowEffect != null) {
-      dropShadowAnimation = DropShadowKeyframeAnimation(
-        onValueChanged,
-        layer,
-        dropShadowEffect,
-      );
-    }
+  bool get hasColorFilter => _colorFilterAnimation != null;
 
+  FillContent(this.lottieDrawable, this.layer, this._fill) {
     if (_fill.color == null || _fill.opacity == null) {
       return;
     }
@@ -99,29 +85,21 @@ class FillContent implements DrawingContent, KeyPathElementContent {
       paint.colorFilter = _colorFilterAnimation!.value;
     }
 
-    var blurAnimation = _blurAnimation;
-    if (blurAnimation != null) {
-      var blurRadius = blurAnimation.value;
-      if (blurRadius != 0) {
-        // The paint is new on each frame: the layer caches the filter.
-        paint.maskFilter = layer.getBlurMaskFilter(blurRadius);
-      }
-    }
-
     _path.reset();
     _path.fillType = _fill.fillType;
     for (var i = 0; i < _paths.length; i++) {
       _path.addPath(_paths[i].getPath(), Offset.zero);
     }
 
-    canvas.save();
-    canvas.transform(parentMatrix.storage);
-    var dropShadow = dropShadowAnimation;
-    if (dropShadow != null) {
-      dropShadow.draw(canvas, _path);
+    var effect = this.effect;
+    if (effect != null) {
+      effect.draw(canvas, _path.transform(parentMatrix.storage), paint);
+    } else {
+      canvas.save();
+      canvas.transform(parentMatrix.storage);
+      canvas.drawPath(_path, paint);
+      canvas.restore();
     }
-    canvas.drawPath(_path, paint);
-    canvas.restore();
 
     L.endSection('FillContent#draw');
   }
@@ -179,31 +157,10 @@ class FillContent implements DrawingContent, KeyPathElementContent {
         )..addUpdateListener(onValueChanged);
         layer.addAnimation(_colorFilterAnimation);
       }
-    } else if (property == LottieProperty.blurRadius) {
-      var blurAnimation = _blurAnimation;
-      if (blurAnimation != null) {
-        blurAnimation.setValueCallback(
-          callback as LottieValueCallback<double>?,
-        );
-      } else {
-        var callbackBlur = callback as LottieValueCallback<double>?;
-        _blurAnimation = blurAnimation = ValueCallbackKeyframeAnimation(
-          callbackBlur,
-          callbackBlur?.value ?? 0,
-        )..addUpdateListener(onValueChanged);
-        layer.addAnimation(blurAnimation);
-      }
-    } else if (property == LottieProperty.dropShadow) {
-      var dropShadowAnimation = this.dropShadowAnimation;
-      if (dropShadowAnimation == null) {
-        var effect = DropShadowEffect.createEmpty();
-        this.dropShadowAnimation = dropShadowAnimation = dropShadowAnimation =
-            DropShadowKeyframeAnimation(onValueChanged, layer, effect);
-      }
-
-      dropShadowAnimation.setCallback(
-        callback as LottieValueCallback<DropShadow>?,
-      );
+    } else if (property == LottieProperty.blurRadius ||
+        property == LottieProperty.dropShadow) {
+      // The effects apply to the whole layer.
+      layer.addValueCallback(property, callback);
     }
   }
 }
