@@ -23,6 +23,7 @@
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
+- Fix the skew of a layer or a group leaning along the wrong axis: it is now drawn like lottie-android and lottie-web. This also applies to `ValueDelegate.transformSkew` and `ValueDelegate.transformSkewAngle`, so a value tuned by eye needs to be checked
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
 
 ## 3.8.2
