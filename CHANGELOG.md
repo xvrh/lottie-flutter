@@ -12,7 +12,7 @@
 - Fix a dotLottie 2.0 file failing to load without a custom decoder when a theme or a state machine comes before the animation in the archive
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
-- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
+- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
 - Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different
