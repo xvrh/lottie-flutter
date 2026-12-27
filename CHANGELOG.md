@@ -7,6 +7,7 @@
 - Fix an animation failing to load when the base64 of an inline image is wrapped over several lines
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
+- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
