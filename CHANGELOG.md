@@ -13,6 +13,7 @@
 - Release the easing curves with the animations that use them: they stayed in memory until the app was closed
 - Fix text wrapped in a text box losing the last characters of its lines, which also moved centered and right-aligned lines. A wrapped paragraph now keeps its leading spaces, like lottie-web
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes
+- Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
