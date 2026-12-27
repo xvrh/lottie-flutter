@@ -272,6 +272,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       var bounds = getBounds(_matrix, applyParents: false);
       L.endSection('Layer#computeBounds');
       _matrix.preConcat(transform.getMatrix());
+      _matrix.flatten();
       if (!bounds.isEmpty) {
         _drawLayerEffects(canvas, bounds, blur, shadow, alpha: alpha);
       }

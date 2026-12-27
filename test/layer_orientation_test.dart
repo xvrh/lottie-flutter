@@ -200,6 +200,19 @@ void main() {
       },
     );
     testLayers(
+      'an orientation in a pre-composition with one and a shadow',
+      [
+        _precomp(
+          _transform(or: _static(0, 50, 10), a: '[100, 100, 0]'),
+          more: _shadow,
+        ),
+      ],
+      precomp: [_shape(_transform(or: _static(0, 60, 0)))],
+      {
+        0: [0.316511, 0.086824, -0.111619, 0.984808, 100, 100],
+      },
+    );
+    testLayers(
       'rotations around X and Y',
       [_shape(_transform(rx: 50, ry: 40))],
       {
@@ -434,6 +447,15 @@ const _mask =
     '"i": [[0, 0], [0, 0], [0, 0], [0, 0]], '
     '"o": [[0, 0], [0, 0], [0, 0], [0, 0]]}}, '
     '"o": {"a": 0, "k": 100}, "x": {"a": 0, "k": 0}}]';
+
+/// A drop shadow that falls out of the composition.
+const _shadow =
+    ', "ef": [{"ty": 25, "nm": "Drop Shadow", "ef": ['
+    '{"ty": 2, "nm": "Shadow Color", "v": {"a": 0, "k": [0, 0, 0, 1]}}, '
+    '{"ty": 0, "nm": "Opacity", "v": {"a": 0, "k": 255}}, '
+    '{"ty": 0, "nm": "Direction", "v": {"a": 0, "k": 180}}, '
+    '{"ty": 0, "nm": "Distance", "v": {"a": 0, "k": 1000}}, '
+    '{"ty": 0, "nm": "Softness", "v": {"a": 0, "k": 0}}]}]';
 
 /// An "F", which no turn or flip leaves unchanged.
 const _points = [
