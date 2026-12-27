@@ -10,7 +10,7 @@ class PointKeyframeAnimation extends KeyframeAnimation<Offset> {
   Offset getValue(Keyframe<Offset> keyframe, double keyframeProgress) {
     return getValueSplitDimension(
       keyframe,
-      keyframeProgress,
+      getLinearCurrentKeyframeProgress(),
       keyframeProgress,
       keyframeProgress,
     );
@@ -37,7 +37,7 @@ class PointKeyframeAnimation extends KeyframeAnimation<Offset> {
         startPoint,
         endPoint,
         linearKeyframeProgress,
-        getLinearCurrentKeyframeProgress(),
+        xKeyframeProgress,
       );
       if (value != null) {
         return value;

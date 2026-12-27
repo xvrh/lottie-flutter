@@ -21,8 +21,8 @@ class ColorKeyframeAnimation extends KeyframeAnimation<Color> {
         keyframe.endFrame,
         startColor,
         endColor,
-        keyframeProgress,
         getLinearCurrentKeyframeProgress(),
+        keyframeProgress,
         progress,
       );
       if (value != null) {

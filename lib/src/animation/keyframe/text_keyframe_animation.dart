@@ -19,8 +19,8 @@ class TextKeyframeAnimation extends KeyframeAnimation<DocumentData> {
         keyframe.endFrame ?? double.maxFinite,
         keyframe.startValue,
         keyframe.endValue ?? keyframe.startValue,
+        getLinearCurrentKeyframeProgress(),
         keyframeProgress,
-        getInterpolatedCurrentKeyframeProgress(),
         progress,
       )!;
     } else if (keyframeProgress != 1.0 || keyframe.endValue == null) {
