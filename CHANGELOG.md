@@ -1,4 +1,7 @@
 ## 3.9.0
+- Draw the Gaussian Blur and Drop Shadow effects on the layer as a whole, like After Effects and lottie-web, instead of on each of its shapes. They now also apply to texts, images, solids and pre-compositions, follow the masks and the opacity of the layer, spread inside its track matte, and are drawn in the order of the effects. A horizontal or vertical blur is supported
+- **Breaking:** `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow` apply to the whole layer, even when the key path targets one of its fills or strokes. A key path can now also target the layer itself, e.g. `['Layer']`, but not a pre-composition
+- Fix a blur staying on a fill after its `ValueDelegate.blurRadius` is removed
 - Add `LottieDelegates.textDirection` and `LottieDelegates.textStyleForRange`: when either is set, text is laid out as whole paragraphs with the app's fonts, so right-to-left and connected scripts such as Arabic and Persian render correctly, and ranges of the text can be styled
 - Fix time-remapped pre-compositions playing a hair early, which could leave a dot for a frame where a trimmed stroke with round caps closes. Like lottie-web, a remap past the end of its pre-composition now shows nothing instead of the last frame
 - Support the `loopOut()` and `loopIn()` expressions (`cycle`, `pingpong`, `offset` and `continue`), without a JavaScript engine: a looping property, like the time remapping of a pre-composition or an opacity, no longer stops on its last keyframe
@@ -10,13 +13,14 @@
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
+- Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different
 - Release the easing curves with the animations that use them: they stayed in memory until the app was closed
 - Fix text wrapped in a text box losing the last characters of its lines, which also moved centered and right-aligned lines. A wrapped paragraph now keeps its leading spaces, like lottie-web
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes
 - Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
-- Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different
+- Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded

@@ -392,12 +392,15 @@ class ValueDelegate<T> {
     List<Color> Function(LottieFrameInfo<List<Color>>)? callback,
   }) => ValueDelegate._(keyPath, LottieProperty.gradientColor, value, callback);
 
+  /// Blurs the whole layer, even when the key path targets one of its shapes.
   static ValueDelegate<double> blurRadius(
     List<String> keyPath, {
     double? value,
     double Function(LottieFrameInfo<double>)? callback,
   }) => ValueDelegate._(keyPath, LottieProperty.blurRadius, value, callback);
 
+  /// Adds a shadow to the whole layer, even when the key path targets one of its
+  /// shapes.
   static ValueDelegate<DropShadow> dropShadow(
     List<String> keyPath, {
     DropShadow? value,

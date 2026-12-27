@@ -4,24 +4,19 @@ import 'package:vector_math/vector_math_64.dart';
 
 import '../../animation/content/content.dart';
 import '../../animation/content/content_group.dart';
+import '../../animation/content/drawing_content.dart';
+import '../../animation/content/fill_content.dart';
 import '../../lottie_drawable.dart';
-import '../content/blur_effect.dart';
-import '../content/drop_shadow_effect.dart';
 import '../content/shape_group.dart';
 import '../key_path.dart';
 import 'base_layer.dart';
-import 'composition_layer.dart';
 import 'layer.dart';
 
 class ShapeLayer extends BaseLayer {
   late ContentGroup _contentGroup;
-  final CompositionLayer _compositionLayer;
 
-  ShapeLayer(
-    LottieDrawable lottieDrawable,
-    Layer layerModel,
-    this._compositionLayer,
-  ) : super(lottieDrawable, layerModel) {
+  ShapeLayer(LottieDrawable lottieDrawable, Layer layerModel)
+    : super(lottieDrawable, layerModel) {
     // Naming this __container allows it to be ignored in KeyPath matching.
     var shapeGroup = ShapeGroup(
       '__container',
@@ -30,6 +25,18 @@ class ShapeLayer extends BaseLayer {
     );
     _contentGroup = ContentGroup(lottieDrawable, this, shapeGroup)
       ..setContents(<Content>[], <Content>[]);
+  }
+
+  @override
+  late final FillContent? onlyFill = _findOnlyFill();
+
+  FillContent? _findOnlyFill() {
+    var drawings = <DrawingContent>[];
+    _contentGroup.collectDrawings(drawings);
+    if (drawings case [FillContent fill]) {
+      return fill;
+    }
+    return null;
   }
 
   @override
@@ -48,24 +55,6 @@ class ShapeLayer extends BaseLayer {
       _contentGroup.getBounds(boundsMatrix, applyParents: applyParents),
     );
     return bounds;
-  }
-
-  @override
-  BlurEffect? get blurEffect {
-    var layerBlur = super.blurEffect;
-    if (layerBlur != null) {
-      return layerBlur;
-    }
-    return _compositionLayer.blurEffect;
-  }
-
-  @override
-  DropShadowEffect? get dropShadowEffect {
-    var layerDropShadow = super.dropShadowEffect;
-    if (layerDropShadow != null) {
-      return layerDropShadow;
-    }
-    return _compositionLayer.dropShadowEffect;
   }
 
   @override

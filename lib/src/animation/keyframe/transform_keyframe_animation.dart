@@ -18,16 +18,7 @@ import 'value_callback_keyframe_animation.dart';
 
 class TransformKeyframeAnimation {
   TransformKeyframeAnimation(AnimatableTransform animatableTransform)
-    : _skewMatrix1 = animatableTransform.skew == null
-          ? null
-          : Matrix4.identity(),
-      _skewMatrix2 = animatableTransform.skew == null
-          ? null
-          : Matrix4.identity(),
-      _skewMatrix3 = animatableTransform.skew == null
-          ? null
-          : Matrix4.identity(),
-      _anchorPoint = animatableTransform.anchorPoint?.createAnimation(),
+    : _anchorPoint = animatableTransform.anchorPoint?.createAnimation(),
       _position = animatableTransform.position?.createAnimation(),
       _scale = animatableTransform.scale?.createAnimation(),
       _rotation = animatableTransform.rotation?.createAnimation(),
@@ -49,9 +40,9 @@ class TransformKeyframeAnimation {
   }
 
   final _matrix = Matrix4.identity();
-  final Matrix4? _skewMatrix1;
-  final Matrix4? _skewMatrix2;
-  final Matrix4? _skewMatrix3;
+  late final _skewMatrix1 = Matrix4.identity();
+  late final _skewMatrix2 = Matrix4.identity();
+  late final _skewMatrix3 = Matrix4.identity();
 
   BaseKeyframeAnimation<Offset, Offset>? _anchorPoint;
   BaseKeyframeAnimation<Offset, Offset>? _position;
@@ -211,7 +202,7 @@ class TransformKeyframeAnimation {
           : sin(radians(-_skewAngle!.value + 90));
       final aTan = tan(radians(_skew!.value));
 
-      _skewMatrix1!.setValues(
+      _skewMatrix1.setValues(
         mCos,
         mSin,
         0,
@@ -230,7 +221,7 @@ class TransformKeyframeAnimation {
         1, //
       );
 
-      _skewMatrix2!.setValues(
+      _skewMatrix2.setValues(
         1,
         0,
         0,
@@ -249,7 +240,7 @@ class TransformKeyframeAnimation {
         1, //
       );
 
-      _skewMatrix3!.setValues(
+      _skewMatrix3.setValues(
         mCos,
         -mSin,
         0,
