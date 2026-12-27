@@ -10,6 +10,38 @@ class LayerShadow {
   LayerShadow({required this.offset, required this.sigma, required this.color});
 }
 
+/// The blur or the shadow of a layer that only draws one solid fill.
+///
+/// Blurring the outline of the fill looks the same as blurring the layer, without
+/// the offscreen buffer that slows down the low-end phones. It is also closer to
+/// an exact Gaussian blur with Impeller.
+class FillEffect {
+  final double blurSigma;
+  final LayerShadow? shadow;
+
+  FillEffect({required this.blurSigma, required this.shadow});
+
+  /// The [path] is in canvas pixels, like the effect.
+  void draw(Canvas canvas, Path path, Paint paint) {
+    var shadow = this.shadow;
+    if (shadow != null) {
+      var color = shadow.color;
+      canvas.drawPath(
+        path.shift(shadow.offset),
+        Paint()
+          ..isAntiAlias = paint.isAntiAlias
+          ..color = color.withValues(alpha: color.a * paint.color.a)
+          ..maskFilter = _maskFilter(shadow.sigma),
+      );
+    }
+    paint.maskFilter = _maskFilter(blurSigma);
+    canvas.drawPath(path, paint);
+  }
+
+  static MaskFilter? _maskFilter(double sigma) =>
+      sigma > 0 ? MaskFilter.blur(BlurStyle.normal, sigma) : null;
+}
+
 /// Draws Gaussian blur and drop shadow for one layer.
 ///
 /// Callers should use this only when an effect is actually visible. Every

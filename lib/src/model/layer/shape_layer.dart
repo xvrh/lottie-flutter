@@ -4,6 +4,8 @@ import 'package:vector_math/vector_math_64.dart';
 
 import '../../animation/content/content.dart';
 import '../../animation/content/content_group.dart';
+import '../../animation/content/drawing_content.dart';
+import '../../animation/content/fill_content.dart';
 import '../../lottie_drawable.dart';
 import '../content/shape_group.dart';
 import '../key_path.dart';
@@ -23,6 +25,18 @@ class ShapeLayer extends BaseLayer {
     );
     _contentGroup = ContentGroup(lottieDrawable, this, shapeGroup)
       ..setContents(<Content>[], <Content>[]);
+  }
+
+  @override
+  late final FillContent? onlyFill = _findOnlyFill();
+
+  FillContent? _findOnlyFill() {
+    var drawings = <DrawingContent>[];
+    _contentGroup.collectDrawings(drawings);
+    if (drawings case [FillContent fill]) {
+      return fill;
+    }
+    return null;
   }
 
   @override

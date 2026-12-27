@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' hide Layer;
 
 import '../../animation/content/content.dart';
 import '../../animation/content/drawing_content.dart';
+import '../../animation/content/fill_content.dart';
 import '../../animation/keyframe/base_keyframe_animation.dart';
 import '../../animation/keyframe/double_keyframe_animation.dart';
 import '../../animation/keyframe/drop_shadow_keyframe_animation.dart';
@@ -270,19 +271,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       L.endSection('Layer#computeBounds');
       _matrix.preConcat(transform.getMatrix());
       if (!bounds.isEmpty) {
-        var picture = _record(
-          (target) => drawLayer(target, _matrix, parentAlpha: 255),
-        );
-        _compositeEffects(
-          canvas,
-          bounds,
-          picture,
-          alpha: alpha,
-          sigmaX: blur.$1,
-          sigmaY: blur.$2,
-          shadow: shadow,
-        );
-        picture.dispose();
+        _drawLayerEffects(canvas, bounds, blur, shadow, alpha: alpha);
       }
       _recordRenderTime(L.endSection(_drawTraceName));
       return;
@@ -326,20 +315,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         // Masks, then effects, then the track matte. A track matte has to see
         // the already-blurred pixels, or a highlight is clipped away before
         // the blur can spread through the matte shape.
-        var picture = _record((target) {
-          _contentPaint.setAlpha(255);
-          _drawContentAndMasks(target, contentBounds, alpha: 255);
-        });
-        _compositeEffects(
-          canvas,
-          contentBounds,
-          picture,
-          alpha: 255,
-          sigmaX: blur.$1,
-          sigmaY: blur.$2,
-          shadow: shadow,
-        );
-        picture.dispose();
+        _drawLayerEffects(canvas, contentBounds, blur, shadow, alpha: 255);
         if (hasMatteOnThisLayer()) {
           _applyMatte(
             canvas,
@@ -826,6 +802,88 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     );
   }
 
+  /// The only thing that this layer draws, when it is a solid fill.
+  FillContent? get onlyFill => null;
+
+  /// The effect that [onlyFill] can draw itself, or null if the layer has to go
+  /// through an offscreen buffer.
+  FillEffect? _fillEffect((double, double) blur, LayerShadow? shadow) {
+    var fill = onlyFill;
+    if (fill == null || fill.hasColorFilter || hasMasksOnThisLayer()) {
+      return null;
+    }
+    var (sigmaX, sigmaY) = blur;
+    var hasBlur = sigmaX > 0.01 || sigmaY > 0.01;
+    if (hasBlur && (shadow != null || (sigmaX - sigmaY).abs() > 0.01)) {
+      return null;
+    }
+    return FillEffect(blurSigma: hasBlur ? sigmaX : 0, shadow: shadow);
+  }
+
+  /// Draws the content of the layer, its masks, its effects, then its opacity.
+  void _drawLayerEffects(
+    Canvas canvas,
+    Rect bounds,
+    (double, double) blur,
+    LayerShadow? shadow, {
+    required int alpha,
+  }) {
+    var fillEffect = _fillEffect(blur, shadow);
+    if (fillEffect != null) {
+      var fill = onlyFill!..effect = fillEffect;
+      if (shadow == null) {
+        drawLayer(canvas, _matrix, parentAlpha: alpha);
+      } else {
+        _drawTranslucent(
+          canvas,
+          _boundsIncludingShadow(bounds, shadow),
+          alpha,
+          () => drawLayer(canvas, _matrix, parentAlpha: 255),
+        );
+      }
+      fill.effect = null;
+      return;
+    }
+
+    var picture = _record((target) {
+      _contentPaint.setAlpha(255);
+      _drawContentAndMasks(target, bounds, alpha: 255);
+    });
+    _compositeEffects(
+      canvas,
+      bounds,
+      picture,
+      alpha: alpha,
+      sigmaX: blur.$1,
+      sigmaY: blur.$2,
+      shadow: shadow,
+    );
+    picture.dispose();
+  }
+
+  /// Applies the opacity to everything that [draw] draws, so that a shadow
+  /// doesn't show through the content.
+  void _drawTranslucent(
+    Canvas canvas,
+    Rect bounds,
+    int alpha,
+    void Function() draw,
+  ) {
+    if (alpha == 255) {
+      draw();
+      return;
+    }
+    _effectPaint
+      ..imageFilter = null
+      ..setAlpha(alpha);
+    canvas.saveLayer(
+      LayerEffectCompositor.limitToClip(canvas, bounds),
+      _effectPaint,
+    );
+    draw();
+    canvas.restore();
+  }
+
   /// Draws the [picture] of a layer with its effects, then its opacity.
   void _compositeEffects(
     Canvas canvas,
@@ -867,24 +925,13 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       );
       contentBounds = bounds.inflate(max(sigmaX, sigmaY) * 3);
     }
-    var isTranslucent = alpha < 255;
-    if (isTranslucent) {
-      // Otherwise the shadow would show through the content.
-      _effectPaint
-        ..imageFilter = null
-        ..setAlpha(alpha);
-      canvas.saveLayer(
-        LayerEffectCompositor.limitToClip(
-          canvas,
-          _boundsIncludingShadow(contentBounds, shadow),
-        ),
-        _effectPaint,
-      );
-    }
-    _shadowThenContent(canvas, contentBounds, blurred ?? picture, shadow);
-    if (isTranslucent) {
-      canvas.restore();
-    }
+    _drawTranslucent(
+      canvas,
+      _boundsIncludingShadow(contentBounds, shadow),
+      alpha,
+      () =>
+          _shadowThenContent(canvas, contentBounds, blurred ?? picture, shadow),
+    );
     blurred?.dispose();
   }
 

@@ -8,6 +8,7 @@ import '../../lottie_property.dart';
 import '../../model/content/shape_fill.dart';
 import '../../model/key_path.dart';
 import '../../model/layer/base_layer.dart';
+import '../../model/layer/layer_effect.dart';
 import '../../utils.dart';
 import '../../utils/misc.dart';
 import '../../value/lottie_value_callback.dart';
@@ -28,8 +29,13 @@ class FillContent implements DrawingContent, KeyPathElementContent {
   BaseKeyframeAnimation<ColorFilter, ColorFilter?>? _colorFilterAnimation;
   final LottieDrawable lottieDrawable;
 
+  /// Set by the layer while it draws, when this fill is all that it draws.
+  FillEffect? effect;
+
   @override
   String? get name => _fill.name;
+
+  bool get hasColorFilter => _colorFilterAnimation != null;
 
   FillContent(this.lottieDrawable, this.layer, this._fill) {
     if (_fill.color == null || _fill.opacity == null) {
@@ -85,10 +91,15 @@ class FillContent implements DrawingContent, KeyPathElementContent {
       _path.addPath(_paths[i].getPath(), Offset.zero);
     }
 
-    canvas.save();
-    canvas.transform(parentMatrix.storage);
-    canvas.drawPath(_path, paint);
-    canvas.restore();
+    var effect = this.effect;
+    if (effect != null) {
+      effect.draw(canvas, _path.transform(parentMatrix.storage), paint);
+    } else {
+      canvas.save();
+      canvas.transform(parentMatrix.storage);
+      canvas.drawPath(_path, paint);
+      canvas.restore();
+    }
 
     L.endSection('FillContent#draw');
   }

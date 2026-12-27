@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -222,7 +223,11 @@ void main() {
     for (var shape in ['Fill', 'Stroke', 'Gradient']) {
       testWidgets('a $name delegate on a ${shape.toLowerCase()} applies to its '
           'layer', (tester) async {
-        var bytes = _bytes(_composition([_shape(paint: shape)]));
+        var bytes = _bytes(
+          _composition([
+            _shape(paints: [shape]),
+          ]),
+        );
         await _pumpLottie(tester, bytes);
         var plain = await _pixels(tester);
 
@@ -245,6 +250,148 @@ void main() {
       });
     }
   }
+
+  group('A layer with one fill', () {
+    // A second fill, invisible, turns the shortcut of the single fill off.
+    Future<(ByteData, ByteData)> withAndWithoutShortcut(
+      WidgetTester tester,
+      Map<String, Object?> Function(List<String> paints) layer, {
+      List<Map<String, Object?>> above = const [],
+      LottieDelegates? delegates,
+    }) async {
+      var results = <ByteData>[];
+      for (var paints in [
+        ['Fill'],
+        ['Fill', 'Invisible'],
+      ]) {
+        await _pumpLottie(
+          tester,
+          _bytes(_composition([...above, layer(paints)])),
+          delegates: delegates,
+        );
+        results.add(await _pixels(tester));
+      }
+      return (results[0], results[1]);
+    }
+
+    for (var (name, effect, transform) in [
+      ('a blur', _gaussianBlur(20), _transform()),
+      ('a translucent blur', _gaussianBlur(20), _transform(opacity: 40)),
+      ('a horizontal blur', _gaussianBlur(20, dimensions: 2), _transform()),
+      ('a shadow', _dropShadow(softness: 30), _transform()),
+      (
+        'a translucent shadow',
+        _dropShadow(softness: 30),
+        _transform(opacity: 40),
+      ),
+      (
+        'a rotated and scaled shadow',
+        _dropShadow(softness: 20),
+        _transform(rotation: 30, scale: [150, 150, 100]),
+      ),
+      (
+        'a stretched blur',
+        _gaussianBlur(20),
+        _transform(rotation: 30, scale: [200, 50, 100]),
+      ),
+      (
+        'a stretched shadow',
+        _dropShadow(softness: 20),
+        _transform(scale: [200, 50, 100]),
+      ),
+    ]) {
+      testWidgets('draws $name like any other layer', (tester) async {
+        var (fill, full) = await withAndWithoutShortcut(
+          tester,
+          (paints) =>
+              _shape(effects: [effect], paints: paints)..['ks'] = transform,
+        );
+        _expectSamePixels(fill, full);
+      });
+    }
+
+    testWidgets('draws both effects like any other layer', (tester) async {
+      for (var effects in [
+        [_gaussianBlur(10), _dropShadow()],
+        [_dropShadow(), _gaussianBlur(10)],
+      ]) {
+        var (fill, full) = await withAndWithoutShortcut(
+          tester,
+          (paints) => _shape(effects: effects, paints: paints),
+        );
+        _expectSamePixels(fill, full);
+      }
+    });
+
+    testWidgets('spreads into a matte like any other layer', (tester) async {
+      var (fill, full) = await withAndWithoutShortcut(
+        tester,
+        (paints) =>
+            _shape(effects: [_dropShadow(softness: 20)], paints: paints)
+              ..['tt'] = 1,
+        above: [_solid(left: 55, width: 45)..['td'] = 1],
+      );
+      _expectSamePixels(fill, full);
+    });
+
+    testWidgets('keeps its color filter', (tester) async {
+      var (fill, full) = await withAndWithoutShortcut(
+        tester,
+        (paints) =>
+            _shape(effects: [_dropShadow(softness: 20)], paints: paints),
+        delegates: LottieDelegates(
+          values: [
+            ValueDelegate.colorFilter([
+              'shape',
+              'Group',
+              'Fill',
+            ], value: const ColorFilter.mode(Colors.red, BlendMode.srcATop)),
+          ],
+        ),
+      );
+      expect(_pixel(fill, 50, 50).g, lessThan(100));
+      _expectSamePixels(fill, full);
+    });
+
+    test('needs no offscreen buffer', () async {
+      Future<int> buffers(Map<String, Object?> effect, String paint) async {
+        var composition = await LottieComposition.fromBytes(
+          _bytes(
+            _composition([
+              _shape(effects: [effect], paints: [paint]),
+            ]),
+          ),
+        );
+        var canvas = _BufferCountingCanvas();
+        (LottieDrawable(
+          composition,
+        )..setProgress(0)).draw(canvas, const Rect.fromLTWH(0, 0, 100, 100));
+        return canvas.buffers;
+      }
+
+      for (var effect in [_gaussianBlur(20), _dropShadow()]) {
+        expect(await buffers(effect, 'Fill'), 0);
+        expect(await buffers(effect, 'Stroke'), 1);
+      }
+    });
+  });
+}
+
+class _BufferCountingCanvas extends TestRecordingCanvas {
+  int get buffers =>
+      invocations.where((i) => i.invocation.memberName == #saveLayer).length;
+
+  @override
+  Rect getLocalClipBounds() => const Rect.fromLTWH(0, 0, 100, 100);
+}
+
+/// The two ways to blur are not computed with the same precision.
+void _expectSamePixels(ByteData actual, ByteData expected) {
+  var largest = 0;
+  for (var i = 0; i < expected.lengthInBytes; i++) {
+    largest = max(largest, (actual.getUint8(i) - expected.getUint8(i)).abs());
+  }
+  expect(largest, lessThanOrEqualTo(8));
 }
 
 Future<void> _pumpLottie(
@@ -350,7 +497,7 @@ Map<String, Object?> _asset(String id, List<Map<String, Object?>> layers) {
   return {'id': id, 'layers': layers};
 }
 
-Map<String, Object?> _gaussianBlur(num blurriness) {
+Map<String, Object?> _gaussianBlur(num blurriness, {int dimensions = 1}) {
   return {
     'ty': 29,
     'nm': 'Gaussian Blur',
@@ -364,7 +511,7 @@ Map<String, Object?> _gaussianBlur(num blurriness) {
       {
         'ty': 7,
         'nm': 'Blur Dimensions',
-        'v': {'a': 0, 'k': 1},
+        'v': {'a': 0, 'k': dimensions},
       },
     ],
   };
@@ -374,7 +521,7 @@ Map<String, Object?> _strokeEffect() {
   return {'ty': 5, 'nm': 'Stroke', 'en': 1, 'ef': <Object?>[]};
 }
 
-Map<String, Object?> _dropShadow({num distance = 20}) {
+Map<String, Object?> _dropShadow({num distance = 20, num softness = 2}) {
   return {
     'ty': 25,
     'nm': 'Drop Shadow',
@@ -406,7 +553,7 @@ Map<String, Object?> _dropShadow({num distance = 20}) {
       {
         'ty': 0,
         'nm': 'Softness',
-        'v': {'a': 0, 'k': 2},
+        'v': {'a': 0, 'k': softness},
       },
       {
         'ty': 7,
@@ -476,7 +623,7 @@ Map<String, Object?> _solid({
 
 Map<String, Object?> _shape({
   List<Map<String, Object?>> effects = const [],
-  String paint = 'Fill',
+  List<String> paints = const ['Fill'],
 }) {
   return {
     'ddd': 0,
@@ -506,7 +653,7 @@ Map<String, Object?> _shape({
             'r': {'a': 0, 'k': 0},
             'nm': 'Rect',
           },
-          _paint(paint),
+          ...paints.map(_paint),
           {
             'ty': 'tr',
             'p': {
@@ -545,7 +692,7 @@ Map<String, Object?> _paint(String name) {
   return {
     // The parser needs the type first.
     ...switch (name) {
-      'Fill' => {'ty': 'fl', 'c': white, 'r': 1},
+      'Fill' || 'Invisible' => {'ty': 'fl', 'c': white, 'r': 1},
       'Stroke' => {
         'ty': 'st',
         'c': white,
@@ -576,7 +723,7 @@ Map<String, Object?> _paint(String name) {
       },
     },
     'nm': name,
-    'o': {'a': 0, 'k': 100},
+    'o': {'a': 0, 'k': name == 'Invisible' ? 0 : 100},
   };
 }
 
@@ -608,10 +755,11 @@ Map<String, Object?> _transform({
   List<num> position = const [50, 50, 0],
   List<num> scale = const [100, 100, 100],
   num opacity = 100,
+  num rotation = 0,
 }) {
   return {
     'o': {'a': 0, 'k': opacity},
-    'r': {'a': 0, 'k': 0},
+    'r': {'a': 0, 'k': rotation},
     'p': {'a': 0, 'k': position},
     'a': {
       'a': 0,
