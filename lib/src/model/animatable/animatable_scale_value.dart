@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import '../../animation/keyframe/base_keyframe_animation.dart';
-import '../../animation/keyframe/point_keyframe_animation.dart';
+import '../../animation/keyframe/scale_keyframe_animation.dart';
 import 'base_animatable_value.dart';
 
 class AnimatableScaleValue extends BaseAnimatableValue<Offset, Offset> {
@@ -14,6 +14,6 @@ class AnimatableScaleValue extends BaseAnimatableValue<Offset, Offset> {
 
   @override
   BaseKeyframeAnimation<Offset, Offset> createAnimation() {
-    return PointKeyframeAnimation(keyframes, loop: loop);
+    return ScaleKeyframeAnimation(keyframes, loop: loop);
   }
 }

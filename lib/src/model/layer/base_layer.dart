@@ -215,6 +215,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     }
 
     boundsMatrix.preConcat(transform.getMatrix());
+    boundsMatrix.flatten();
 
     return Rect.zero;
   }
@@ -258,6 +259,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         blendMode == null &&
         !hasEffect) {
       _matrix.preConcat(transform.getMatrix());
+      _matrix.flatten();
       L.beginSection('Layer#drawLayer');
       drawLayer(canvas, _matrix, parentAlpha: alpha);
       L.endSection('Layer#drawLayer');
@@ -270,6 +272,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       var bounds = getBounds(_matrix, applyParents: false);
       L.endSection('Layer#computeBounds');
       _matrix.preConcat(transform.getMatrix());
+      _matrix.flatten();
       if (!bounds.isEmpty) {
         _drawLayerEffects(canvas, bounds, blur, shadow, alpha: alpha);
       }
@@ -288,6 +291,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     );
 
     _matrix.preConcat(transform.getMatrix());
+    _matrix.flatten();
     bounds = _intersectBoundsWithMask(bounds, _matrix);
 
     L.endSection('Layer#computeBounds');

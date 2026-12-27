@@ -8,6 +8,7 @@ import '../content/content_model.dart';
 import '../layer/base_layer.dart';
 import 'animatable_double_value.dart';
 import 'animatable_integer_value.dart';
+import 'animatable_orientation_value.dart';
 import 'animatable_path_value.dart';
 import 'animatable_scale_value.dart';
 import 'animatable_value.dart';
@@ -25,6 +26,8 @@ class AnimatableTransform implements ModifierContent, ContentModel {
   final AnimatableDoubleValue? rotationX;
 
   final AnimatableDoubleValue? rotationY;
+
+  final AnimatableOrientationValue? orientation;
 
   final AnimatableIntegerValue? opacity;
 
@@ -47,6 +50,7 @@ class AnimatableTransform implements ModifierContent, ContentModel {
     this.rotation,
     this.rotationX,
     this.rotationY,
+    this.orientation,
     this.opacity,
     this.skew,
     this.skewAngle,

@@ -35,6 +35,13 @@ extension Matrix4Extension on Matrix4 {
     matrix.copyInto(this);
   }
 
+  /// Projects this matrix on the plane of the canvas: a matrix it is multiplied
+  /// with next no longer sees the depth that a 3D rotation gave.
+  void flatten() {
+    storage[2] = storage[6] = storage[8] = storage[9] = storage[14] = 0;
+    storage[10] = 1;
+  }
+
   Rect mapRect(Rect rect) {
     return MatrixUtils.transformRect(this, rect);
   }
