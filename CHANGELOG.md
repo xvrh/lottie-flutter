@@ -5,6 +5,10 @@
 - Warn that an expression is not supported when it is in the `x` key of a property, where Bodymovin exports it, not only when the whole property is an expression
 - Clamp an opacity out of the 0-100% range, e.g. after an overshooting ease, instead of drawing a mask or a pre-composition with another transparency
 - Fix an animation failing to load when the base64 of an inline image is wrapped over several lines
+- Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
+- Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
+- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
+- Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
 
 ## 3.8.2
