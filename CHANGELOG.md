@@ -24,6 +24,7 @@
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
+- Fix `ValueDelegate.transformPosition`, and `ValueDelegate.position` for a shape, being ignored when the x and y of the position are animated separately ("Separate Dimensions" in After Effects). The callback receives the current position as both `startValue` and `endValue`, and `overallProgress` as its three progress values. It can go out of the 0-1 range, in a pre-composition that is moved or stretched in time or in a layer oriented along its path, so clamp it before giving it to a `Curve`
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
