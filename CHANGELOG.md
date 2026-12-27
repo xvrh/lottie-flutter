@@ -5,6 +5,7 @@
 - Warn that an expression is not supported when it is in the `x` key of a property, where Bodymovin exports it, not only when the whole property is an expression
 - Clamp an opacity out of the 0-100% range, e.g. after an overshooting ease, instead of drawing a mask or a pre-composition with another transparency
 - Fix an animation failing to load when the base64 of an inline image is wrapped over several lines
+- Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
