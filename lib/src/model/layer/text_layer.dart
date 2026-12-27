@@ -128,13 +128,9 @@ class TextLayer extends BaseLayer {
   @override
   Rect getBounds(Matrix4 parentMatrix, {required bool applyParents}) {
     super.getBounds(parentMatrix, applyParents: applyParents);
-    // TODO: use the correct text bounds.
-    return Rect.fromLTWH(
-      0,
-      0,
-      _composition.bounds.width.toDouble(),
-      _composition.bounds.height.toDouble(),
-    );
+    // The text is not measured: these are the bounds of the whole composition, at
+    // the size it is being drawn. Nothing shows outside of them.
+    return lottieDrawable.compositionLayer.clipRect;
   }
 
   @override

@@ -21,6 +21,10 @@ class CompositionLayer extends BaseLayer {
   final List<BaseLayer> _layers = <BaseLayer>[];
   final Paint _layerPaint = Paint();
 
+  /// The rectangle of the canvas that the layers were last clipped to.
+  Rect get clipRect => _clipRect;
+  Rect _clipRect = Rect.zero;
+
   bool? _hasMatte;
   bool? _hasMasks;
 
@@ -94,6 +98,7 @@ class CompositionLayer extends BaseLayer {
       layerModel.preCompHeight.toDouble(),
     );
     newClipRect = parentMatrix.mapRect(newClipRect);
+    _clipRect = newClipRect;
 
     // Apply off-screen rendering only when needed in order to improve rendering performance.
     var isDrawingWithOffScreen =
