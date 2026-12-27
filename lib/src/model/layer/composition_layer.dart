@@ -14,6 +14,7 @@ import '../../value/lottie_value_callback.dart';
 import '../key_path.dart';
 import 'base_layer.dart';
 import 'layer.dart';
+import 'null_layer.dart';
 import 'shape_layer.dart';
 
 class CompositionLayer extends BaseLayer {
@@ -48,6 +49,10 @@ class CompositionLayer extends BaseLayer {
       var lm = layerModels[i];
       var layer = BaseLayer.forModel(lm, lottieDrawable, composition);
       if (layer == null) {
+        if (lm.isMatte) {
+          mattedLayer?.setMatteLayer(NullLayer(lottieDrawable, lm));
+          mattedLayer = null;
+        }
         continue;
       }
       layerMap[layer.layerModel.id] = layer;

@@ -39,6 +39,9 @@ class Layer {
   final AnimatableTextProperties? textProperties;
   final List<Keyframe<double>> inOutKeyframes;
   final MatteType matteType;
+
+  /// Whether the layer is the matte of another one (`td`).
+  final bool isMatte;
   final AnimatableDoubleValue? timeRemapping;
   final bool isHidden;
   final BlurEffect? blurEffect;
@@ -70,6 +73,7 @@ class Layer {
     this.textProperties,
     required this.inOutKeyframes,
     required this.matteType,
+    this.isMatte = false,
     this.timeRemapping,
     required this.isHidden,
     this.blurEffect,
