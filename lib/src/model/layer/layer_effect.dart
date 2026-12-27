@@ -73,8 +73,7 @@ class LayerEffectCompositor {
     required Offset offset,
     required double sigma,
     required Color color,
-    required Paint tintPaint,
-    required Paint blurPaint,
+    required Paint paint,
     required ImageFilter? blurFilter,
     required Picture content,
   }) {
@@ -93,21 +92,13 @@ class LayerEffectCompositor {
       canvas.restore();
       return;
     }
-    if (blurFilter != null) {
-      blurPaint
-        ..colorFilter = null
-        ..imageFilter = blurFilter;
-      canvas.saveLayer(localBounds, blurPaint);
-    }
-    tintPaint
-      ..imageFilter = null
+    // The color filter applies after the blur: one offscreen buffer is enough.
+    paint
+      ..imageFilter = blurFilter
       ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn);
-    canvas.saveLayer(localBounds, tintPaint);
+    canvas.saveLayer(localBounds, paint);
     canvas.drawPicture(content);
     canvas.restore();
-    if (blurFilter != null) {
-      canvas.restore();
-    }
     canvas.restore();
   }
 }

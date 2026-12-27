@@ -98,8 +98,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   DropShadowKeyframeAnimation? _dropShadowAnimation;
   final Matrix4 _effectMatrix = Matrix4.identity();
   final Paint _effectPaint = ui.Paint();
-  final Paint _shadowTintPaint = ui.Paint();
-  final Paint _shadowBlurPaint = ui.Paint();
+  final Paint _shadowPaint = ui.Paint();
   ui.ImageFilter? _cachedBlurFilter;
   double _cachedBlurSigmaX = double.nan;
   double _cachedBlurSigmaY = double.nan;
@@ -928,8 +927,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       offset: shadow.offset,
       sigma: shadow.sigma,
       color: shadow.color,
-      tintPaint: _shadowTintPaint,
-      blurPaint: _shadowBlurPaint,
+      paint: _shadowPaint,
       blurFilter: shadow.sigma > 0.5 ? _shadowFilter(shadow.sigma) : null,
       content: picture,
     );
