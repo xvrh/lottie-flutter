@@ -101,8 +101,11 @@ class LottieComposition {
       if (filePicker != null) {
         jsonFile = filePicker(archive.files);
       }
+      // The animations are in "a/" in dotLottie 2.0, "animations/" in 1.0.
       jsonFile ??= archive.files.firstWhereOrNull(
-        (e) => e.name.startsWith('animations/') && e.name.endsWith('.json'),
+        (e) =>
+            (e.name.startsWith('a/') || e.name.startsWith('animations/')) &&
+            e.name.endsWith('.json'),
       );
       jsonFile ??= archive.files.firstWhere(
         (e) =>
