@@ -302,8 +302,11 @@ Future<LottieComposition?> customDecoder(List<int> bytes) {
   return LottieComposition.decodeZip(
     bytes,
     filePicker: (files) {
+      // The animations are in "a/" in dotLottie 2.0, "animations/" in 1.0.
       return files.firstWhereOrNull(
-        (f) => f.name.startsWith('animations/') && f.name.endsWith('.json'),
+        (f) =>
+            (f.name.startsWith('a/') || f.name.startsWith('animations/')) &&
+            f.name.endsWith('.json'),
       );
     },
   );
