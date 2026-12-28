@@ -5,8 +5,13 @@ import 'package:vector_math/vector_math_64.dart';
 import '../../lottie_drawable.dart';
 import '../../model/animatable/animatable_integer_value.dart';
 import '../../model/animatable/animatable_transform.dart';
+import '../../model/content/circle_shape.dart';
 import '../../model/content/content_model.dart';
+import '../../model/content/merge_paths.dart';
+import '../../model/content/polystar_shape.dart';
+import '../../model/content/rectangle_shape.dart';
 import '../../model/content/shape_group.dart';
+import '../../model/content/shape_path.dart';
 import '../../model/key_path.dart';
 import '../../model/key_path_element.dart';
 import '../../model/layer/base_layer.dart';
@@ -28,6 +33,10 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
   ) {
     var contents = <Content>[];
     for (var i = 0; i < contentModels.length; i++) {
+      // Hidden shapes don't take part in the merge paths.
+      if (drawable.enableMergePaths && _isHidden(contentModels[i])) {
+        continue;
+      }
       var content = contentModels[i].toContent(drawable, layer);
       if (content != null) {
         contents.add(content);
@@ -35,6 +44,16 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
     }
     return contents;
   }
+
+  static bool _isHidden(ContentModel model) => switch (model) {
+    MergePaths(:var hidden) ||
+    ShapeGroup(:var hidden) ||
+    ShapePath(:var hidden) ||
+    RectangleShape(:var hidden) ||
+    CircleShape(:var hidden) ||
+    PolystarShape(:var hidden) => hidden,
+    _ => false,
+  };
 
   static AnimatableTransform? findTransform(List<ContentModel> contentModels) {
     for (var i = 0; i < contentModels.length; i++) {

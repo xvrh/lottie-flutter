@@ -17,6 +17,7 @@ import '../keyframe/value_callback_keyframe_animation.dart';
 import 'content.dart';
 import 'drawing_content.dart';
 import 'key_path_element_content.dart';
+import 'merge_paths_content.dart';
 import 'path_content.dart';
 
 class FillContent implements DrawingContent, KeyPathElementContent {
@@ -24,6 +25,10 @@ class FillContent implements DrawingContent, KeyPathElementContent {
   final BaseLayer layer;
   final ShapeFill _fill;
   final List<PathContent> _paths = <PathContent>[];
+  late final _fillType = MergePathsContent.fillTypeOf(
+    _paths,
+    defaultType: _fill.fillType,
+  );
   late final BaseKeyframeAnimation<Color, Color> _colorAnimation;
   late final BaseKeyframeAnimation<int, int> _opacityAnimation;
   BaseKeyframeAnimation<ColorFilter, ColorFilter?>? _colorFilterAnimation;
@@ -86,7 +91,7 @@ class FillContent implements DrawingContent, KeyPathElementContent {
     }
 
     _path.reset();
-    _path.fillType = _fill.fillType;
+    _path.fillType = _fillType;
     for (var i = 0; i < _paths.length; i++) {
       _path.addPath(_paths[i].getPath(), Offset.zero);
     }

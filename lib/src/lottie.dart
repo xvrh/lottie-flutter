@@ -608,7 +608,10 @@ class _LottieState extends State<Lottie> {
       return null;
     }
 
-    var changes = FrameChanges.of(composition);
+    var changes = FrameChanges.of(
+      composition,
+      enableMergePaths: widget.options?.enableMergePaths ?? false,
+    );
     var value = _autoAnimation.value;
     var frame = changes.frameAt(value);
     var nextChange = changes.nextChangeAfter(frame);
