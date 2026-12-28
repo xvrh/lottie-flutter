@@ -363,6 +363,10 @@ class ValueDelegate<T> {
   );
 
   /// The time value in seconds
+  ///
+  /// The callback receives the current keyframe of the time remapping. For a
+  /// pre-composition that has none, it receives the time that it plays as both
+  /// [LottieFrameInfo.startValue] and [LottieFrameInfo.endValue].
   static ValueDelegate<double> timeRemap(
     List<String> keyPath, {
     double? value,
@@ -495,12 +499,6 @@ class ResolvedValueDelegate<T> {
     }
     if (invalidate) {
       drawable.invalidateSelf();
-      if (property == LottieProperty.timeRemap) {
-        // Time remapping values are read in setProgress. In order for the new value
-        // to apply, we have to re-set the progress with the current progress so that the
-        // time remapping can be reapplied.
-        drawable.setProgress(drawable.progress);
-      }
     }
   }
 }

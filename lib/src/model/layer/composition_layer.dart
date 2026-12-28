@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:vector_math/vector_math_64.dart';
 
 import '../../animation/keyframe/base_keyframe_animation.dart';
-import '../../animation/keyframe/value_callback_keyframe_animation.dart';
 import '../../composition.dart';
 import '../../l.dart';
 import '../../lottie_drawable.dart';
@@ -19,6 +18,10 @@ import 'shape_layer.dart';
 
 class CompositionLayer extends BaseLayer {
   BaseKeyframeAnimation<double, double>? _timeRemapping;
+
+  /// The callback of [LottieProperty.timeRemap] when the layer has no
+  /// [_timeRemapping].
+  LottieValueCallback<double>? _timeRemapCallback;
   final List<BaseLayer> _layers = <BaseLayer>[];
 
   /// The mattes of the unsupported layers: they are not drawn, but can be the
@@ -192,11 +195,10 @@ class CompositionLayer extends BaseLayer {
   @override
   void setProgress(double progress) {
     super.setProgress(progress);
-    if (_timeRemapping != null) {
+    var remappedTime = _timeRemapping?.value ?? _timeFromCallback(progress);
+    if (remappedTime != null) {
       var composition = layerModel.composition;
-      var frame = MiscUtils.wholeFrame(
-        _timeRemapping!.value * composition.frameRate,
-      );
+      var frame = MiscUtils.wholeFrame(remappedTime * composition.frameRate);
       // Like lottie-web: the remapped frame exactly, or the frame before the
       // layer's out point when the remap reaches it. lottie-android plays the
       // remap a hair early instead, which leaves a trim path that closes on a
@@ -207,18 +209,8 @@ class CompositionLayer extends BaseLayer {
       // The remapped value is already the child time, so the time stretch is
       // not applied on top of it. lottie-android does, lottie-web/ios don't.
       progress = (frame - composition.startFrame) / composition.durationFrames;
-    } else if (layerModel.name != '__container') {
-      // Work in frames: the children's keyframes sit on whole frames, and
-      // subtracting the start frame keeps a whole frame whole, where
-      // subtracting progresses leaves it a few ulps off the keyframe.
-      var durationFrames = layerModel.composition.durationFrames;
-      var frame =
-          MiscUtils.wholeFrame(progress * durationFrames) -
-          layerModel.startFrame;
-      if (layerModel.timeStretch != 0) {
-        frame = MiscUtils.wholeFrame(frame / layerModel.timeStretch);
-      }
-      progress = frame / durationFrames;
+    } else {
+      progress = _childProgress(progress);
     }
     for (var i = _layers.length - 1; i >= 0; i--) {
       _layers[i].setProgress(progress);
@@ -226,6 +218,46 @@ class CompositionLayer extends BaseLayer {
     for (var layer in _unsupportedParents) {
       layer.setProgress(progress);
     }
+  }
+
+  /// The progress of the children when their time is not remapped.
+  double _childProgress(double progress) {
+    if (layerModel.name == '__container') {
+      return progress;
+    }
+    // Work in frames: the children's keyframes sit on whole frames, and
+    // subtracting the start frame keeps a whole frame whole, where
+    // subtracting progresses leaves it a few ulps off the keyframe.
+    var durationFrames = layerModel.composition.durationFrames;
+    var frame =
+        MiscUtils.wholeFrame(progress * durationFrames) - layerModel.startFrame;
+    if (layerModel.timeStretch != 0) {
+      frame = MiscUtils.wholeFrame(frame / layerModel.timeStretch);
+    }
+    return frame / durationFrames;
+  }
+
+  /// The time of the children in seconds given by [_timeRemapCallback], which
+  /// receives the time they would play, or null if it gives none.
+  double? _timeFromCallback(double progress) {
+    var callback = _timeRemapCallback;
+    if (callback == null) {
+      return null;
+    }
+    var composition = layerModel.composition;
+    var frame =
+        _childProgress(progress) * composition.durationFrames +
+        composition.startFrame;
+    var time = frame / composition.frameRate;
+    return callback.getValueInternal(
+      0,
+      0,
+      time,
+      time,
+      progress,
+      progress,
+      progress,
+    );
   }
 
   bool? get hasMasks {
@@ -293,17 +325,12 @@ class CompositionLayer extends BaseLayer {
     super.addValueCallback(property, callback);
 
     if (property == LottieProperty.timeRemap) {
-      if (callback == null) {
-        if (_timeRemapping != null) {
-          _timeRemapping!.setValueCallback(null);
-        }
-      } else {
-        _timeRemapping = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>,
-          1,
+      if (_timeRemapping != null) {
+        _timeRemapping!.setValueCallback(
+          callback as LottieValueCallback<double>?,
         );
-        _timeRemapping!.addUpdateListener(invalidateSelf);
-        addAnimation(_timeRemapping);
+      } else {
+        _timeRemapCallback = callback as LottieValueCallback<double>?;
       }
     }
   }

@@ -6,6 +6,7 @@ import 'composition.dart';
 import 'frame_changes.dart';
 import 'frame_rate.dart';
 import 'lottie_delegates.dart';
+import 'lottie_property.dart';
 import 'model/key_path.dart';
 import 'model/layer/composition_layer.dart';
 import 'parser/layer_parser.dart';
@@ -198,7 +199,16 @@ class LottieDrawable {
         resolved.clear();
       }
     }
+    var isTimeRemapped = [
+      ..._valueDelegates,
+      ...delegates,
+    ].any((d) => d.property == LottieProperty.timeRemap);
     _valueDelegates = delegates;
+    if (isTimeRemapped) {
+      // Time remapping values are read in setProgress. It has to be called again
+      // with the current progress for a change to apply.
+      _compositionLayer.setProgress(progress);
+    }
   }
 
   /// Takes a {@link KeyPath}, potentially with wildcards or globstars and resolve it to a list of
