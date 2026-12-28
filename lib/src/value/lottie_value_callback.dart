@@ -48,8 +48,9 @@ class LottieValueCallback<T> {
     T? endValue,
     double linearKeyframeProgress,
     double interpolatedKeyframeProgress,
-    double overallProgress,
-  ) {
+    double overallProgress, {
+    double? yInterpolatedKeyframeProgress,
+  }) {
     return getValue(
       LottieFrameInfo<T>(
         startFrame,
@@ -59,6 +60,7 @@ class LottieValueCallback<T> {
         linearKeyframeProgress,
         interpolatedKeyframeProgress,
         overallProgress,
+        yInterpolatedKeyframeProgress: yInterpolatedKeyframeProgress,
       ),
     );
   }
