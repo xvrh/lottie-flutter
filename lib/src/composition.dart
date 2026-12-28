@@ -48,10 +48,7 @@ class CompositionParameters {
 class LottieComposition {
   static LottieComposition parseJsonBytes(List<int> bytes) {
     if (bytes.length < 2) {
-      throw JsonDataException(
-        'Expected an animation but the content is empty or too short '
-        '(length: ${bytes.length})',
-      );
+      throw _tooShortException(bytes);
     }
     var composition = _parse(bytes);
     var parameters = composition._parameters;
@@ -69,11 +66,29 @@ class LottieComposition {
   }) {
     var composition = LottieComposition._();
     composition._parameters.slots = slots;
-    return LottieCompositionParser.parse(
-      composition,
-      JsonReader.fromBytes(bytes),
-    );
+    var reader = JsonReader.fromBytes(bytes);
+    try {
+      return LottieCompositionParser.parse(composition, reader);
+    } catch (e) {
+      if (!reader.isExhausted) rethrow;
+      // The first scope is the document: without another one, the animation
+      // has not started.
+      if (reader.stackSize == 1) {
+        if (e is JsonDataException) rethrow;
+        throw _tooShortException(bytes);
+      }
+      throw JsonDataException(
+        'The animation is incomplete: its content ends after '
+        '${bytes.length} bytes at path ${reader.getPath()}',
+      );
+    }
   }
+
+  static JsonDataException _tooShortException(List<int> bytes) =>
+      JsonDataException(
+        'Expected an animation but the content is empty or too short '
+        '(length: ${bytes.length})',
+      );
 
   static Future<LottieComposition> fromByteData(
     ByteData data, {
@@ -101,7 +116,7 @@ class LottieComposition {
     ArchiveFile? Function(List<ArchiveFile>)? filePicker,
   }) async {
     if (bytes case [0x50, 0x4B, ...]) {
-      var archive = ZipDecoder().decodeBytes(bytes);
+      var archive = _decodeArchive(bytes);
 
       ArchiveFile? jsonFile;
       if (filePicker != null) {
@@ -113,10 +128,19 @@ class LottieComposition {
             (e.name.startsWith('a/') || e.name.startsWith('animations/')) &&
             e.name.endsWith('.json'),
       );
-      jsonFile ??= archive.files.firstWhere(
+      jsonFile ??= archive.files.firstWhereOrNull(
         (e) =>
             e.name.endsWith('.json') && p.basename(e.name) != 'manifest.json',
       );
+      if (jsonFile == null) {
+        throw JsonDataException(
+          archive.files.isEmpty
+              ? 'Expected an archive with an animation but it is empty, '
+                    'incomplete or damaged (length: ${bytes.length})'
+              : 'Expected an animation (.json) in the archive but none of its '
+                    'files is one (files: ${archive.files.length})',
+        );
+      }
 
       var composition = parseJsonBytes(jsonFile.content);
 
@@ -163,6 +187,17 @@ class LottieComposition {
     return null;
   }
 
+  static Archive _decodeArchive(List<int> bytes) {
+    // The record that ends a zip takes at least 22 bytes.
+    if (bytes.length < 22) return Archive();
+    try {
+      return ZipDecoder().decodeBytes(bytes);
+    } on RangeError catch (_) {
+      // ZipDecoder can read past the end when that record is incomplete.
+      return Archive();
+    }
+  }
+
   static const _fontExtensions = {'.ttf', '.otf'};
 
   static String _normalizeArchivePath(String path) {
@@ -175,7 +210,16 @@ class LottieComposition {
 
   static Future<LottieComposition?> decodeGZip(List<int> bytes) async {
     if (bytes case [31, 139, ...]) {
-      var decodedBytes = GZipDecoder().decodeBytes(bytes);
+      List<int> decodedBytes;
+      try {
+        decodedBytes = GZipDecoder().decodeBytes(bytes);
+      } on RangeError catch (_) {
+        // On the web, GZipDecoder reads past the end of an incomplete gzip.
+        throw JsonDataException(
+          'Expected a gzip with an animation but it is incomplete or damaged '
+          '(length: ${bytes.length})',
+        );
+      }
       return LottieComposition.parseJsonBytes(decodedBytes);
     }
     return null;

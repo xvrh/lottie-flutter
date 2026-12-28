@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,25 @@ Uint8List _animation({
   '{"v": $version, ${frameRate != null ? '"fr": $frameRate, ' : ''}$frames, '
   '"w": 10, "h": 10, "layers": []}',
 );
+
+/// An animation with each kind of JSON value, in the properties that the parser
+/// reads and in the ones it skips.
+const _everyToken =
+    r'{"v":"5.5.7","fr":30,"ip":0,"op":60.5,"w":10,"h":10,'
+    r'"nm":"A\u00e9\"é","unknown":[1,-2.5,1e3,1.5E-2,true,false,null,'
+    r'{"a\n":"b\\é"},[]],"markers":[{"tm":1,"cm":"m\u00e9","dr":2}],'
+    r'"layers":[{"ty":4,"ks":{"r":{"k":-90}},"nm":"L","hd":false,"ip":0,'
+    r'"ind":1.5e1,'
+    r'"op":60,"shapes":[{"ty":"rc","s":{"k":[1.5,2e1]},"p":{"k":[0,0]},'
+    r'"r":{"k":0}},{"ty":"fl","c":{"k":[1,0,0,1]},"o":{"k":100}}]}]}';
+
+Uint8List _zip(Map<String, String> files) {
+  var archive = Archive();
+  for (var MapEntry(key: name, value: content) in files.entries) {
+    archive.addFile(ArchiveFile.string(name, content));
+  }
+  return ZipEncoder().encodeBytes(archive);
+}
 
 Matcher _throwsDataError(String message) => throwsA(
   isA<JsonDataException>().having((e) => e.message, 'message', message),
@@ -108,8 +129,188 @@ void main() {
     );
   });
 
+  test('Explains that the animation is incomplete, wherever it is cut', () {
+    var bytes = utf8.encode(_everyToken);
+    LottieComposition.parseJsonBytes(bytes);
+
+    for (var length = 2; length < bytes.length; length++) {
+      expect(
+        () => LottieComposition.parseJsonBytes(bytes.sublist(0, length)),
+        throwsA(
+          isA<JsonDataException>().having(
+            (e) => e.message,
+            'message',
+            startsWith(
+              'The animation is incomplete: its content ends after '
+              '$length bytes at path \$',
+            ),
+          ),
+        ),
+        reason: _everyToken.substring(0, min(length, _everyToken.length)),
+      );
+    }
+  });
+
+  test('Says where the animation is cut', () {
+    for (var (end, path) in [
+      ('"layers":[{"ty":4,"ks":{"r":{"k":-', r'$.layers[0].ks.r.k'),
+      ('"markers":[{"tm":1,"cm":"m', r'$.markers[0].cm'),
+    ]) {
+      var bytes = utf8.encode(
+        _everyToken.substring(0, _everyToken.indexOf(end) + end.length),
+      );
+      expect(
+        () => LottieComposition.parseJsonBytes(bytes),
+        _throwsDataError(
+          'The animation is incomplete: its content ends after '
+          '${bytes.length} bytes at path $path',
+        ),
+      );
+    }
+  });
+
+  test('Explains that a gzip is incomplete, wherever it is cut', () async {
+    var bytes = GZipEncoder().encodeBytes(utf8.encode(_everyToken));
+    Future<LottieComposition> load(int length) => LottieComposition.fromBytes(
+      bytes.sublist(0, length),
+      decoder: LottieComposition.decodeGZip,
+    );
+
+    // The last 8 bytes are a checksum and a length: the animation is complete
+    // without them.
+    await load(bytes.length - 8);
+    for (var length = 0; length < bytes.length - 10; length++) {
+      await expectLater(
+        load(length),
+        throwsA(isA<JsonDataException>()),
+        reason: '$length bytes',
+      );
+    }
+  });
+
+  for (var name in ['animation.json', 'animations/animation.json']) {
+    test('Explains that a zip is incomplete, wherever it is cut: $name', () async {
+      var bytes = _zip({'manifest.json': '{}', name: _everyToken});
+      await LottieComposition.fromBytes(bytes);
+
+      for (var length = 2; length < bytes.length; length++) {
+        await expectLater(
+          LottieComposition.fromBytes(bytes.sublist(0, length)),
+          _throwsDataError(
+            'Expected an archive with an animation but it is empty, incomplete '
+            'or damaged (length: $length)',
+          ),
+        );
+      }
+    });
+  }
+
+  test('Explains that an archive has no animation', () async {
+    for (var files in [
+      {'readme.txt': 'text'},
+      {'manifest.json': '{}'},
+      {'manifest.json': '{}', 'images/image.png': ''},
+    ]) {
+      for (var filePicker in [null, (List<ArchiveFile> _) => null]) {
+        await expectLater(
+          LottieComposition.decodeZip(_zip(files), filePicker: filePicker),
+          _throwsDataError(
+            'Expected an animation (.json) in the archive but none of its '
+            'files is one (files: ${files.length})',
+          ),
+          reason: '${files.keys}',
+        );
+      }
+    }
+
+    var empty = _zip({});
+    await expectLater(
+      LottieComposition.fromBytes(empty),
+      _throwsDataError(
+        'Expected an archive with an animation but it is empty, incomplete '
+        'or damaged (length: ${empty.length})',
+      ),
+    );
+  });
+
+  test(
+    'The filePicker can replace the animation of an incomplete zip',
+    () async {
+      var bytes = _zip({'animation.json': _everyToken});
+      for (var length in [4, 100, bytes.length - 1]) {
+        var composition = await LottieComposition.decodeZip(
+          bytes.sublist(0, length),
+          filePicker: (files) =>
+              files.firstOrNull ??
+              ArchiveFile.string('other.json', _everyToken),
+        );
+        expect(composition!.endFrame, closeTo(60.5, 0.1), reason: '$length');
+      }
+    },
+  );
+
+  test('Explains that the content has no animation', () {
+    for (var content in ['  ', ' \n\t \r\n', 'null', '12', 'tru']) {
+      expect(
+        () => LottieComposition.parseJsonBytes(utf8.encode(content)),
+        _throwsDataError(
+          'Expected an animation but the content is empty or too short '
+          '(length: ${content.length})',
+        ),
+        reason: '"$content"',
+      );
+    }
+  });
+
+  test("Doesn't say that an invalid animation is incomplete", () {
+    const lenient =
+        'Use JsonReader.setLenient(true) to accept malformed JSON at path';
+    for (var (valid, invalid, message) in [
+      ('"fr":30,', '"fr":30 ', r'Unterminated object at path $.fr'),
+      ('"fr":30,', '"fr" 30,', r"Expected ':' at path $.fr"),
+      ('"fr":30,', '"fr":[],', 'Expected a double but was'),
+      ('"hd":false', '"hd":fals', '$lenient \$.layers[0].hd'),
+      ('"op":60.5', '"op":60.', '$lenient \$.op'),
+      ('"nm":"L"', '"nm":"L', r'Unterminated object at path $.layers[0].nm'),
+      ('"k":-90}}', '"k":-90}', r'Unterminated object at path $.layers[0].ks'),
+      ('{"v"', '<html>{"v"', '$lenient \$'),
+      ('{"v"', '[{"v"', 'Expected BEGIN_OBJECT but was'),
+      ('100}}]}]}', '100}}]}]/', '$lenient \$.layers'),
+      ('100}}]}]}', r'100}}]}],"nm":"\u"}', r'Invalid escape sequence: \u at'),
+      ('100}}]}]}', r'100}}]}],"nm":"\u12"}', r'Invalid escape sequence: \u'),
+      (_everyToken, '12345678901234567890', 'Expected BEGIN_OBJECT but was'),
+      (_everyToken, 'not found', '$lenient \$'),
+    ]) {
+      expect(_everyToken, contains(valid));
+      expect(
+        () => LottieComposition.parseJsonBytes(
+          utf8.encode(_everyToken.replaceFirst(valid, invalid)),
+        ),
+        throwsA(
+          isA<Exception>().having((e) => '$e', 'message', startsWith(message)),
+        ),
+        reason: '$valid -> $invalid',
+      );
+    }
+  });
+
+  test('Loads an animation followed by other bytes', () async {
+    var bytes = utf8.encode(_everyToken);
+    for (var end in [utf8.encode(' text'), bytes, Uint8List(3)]) {
+      LottieComposition.parseJsonBytes([...bytes, ...end]);
+    }
+    await LottieComposition.fromBytes([
+      ..._zip({'animation.json': _everyToken}),
+      ...Uint8List(3),
+    ]);
+  });
+
   group('The errorBuilder receives the error', () {
     var contents = {
+      'incomplete animation': _animation().sublist(0, 40),
+      'incomplete archive': _zip({'animation.json': _everyToken})
+          .sublist(0, 100),
+      'archive without an animation': _zip({'readme.txt': 'text'}),
       'empty content': Uint8List(0),
       'invalid version': _animation(version: '"5.5"'),
       'frame rate of 0': _animation(frameRate: '0'),

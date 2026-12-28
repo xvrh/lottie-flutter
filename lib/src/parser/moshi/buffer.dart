@@ -8,6 +8,10 @@ class Buffer {
   int _start = 0, _size = 0;
   int get size => _size;
 
+  /// Whether a read needed more bytes than this buffer has.
+  bool get isExhausted => _isExhausted;
+  bool _isExhausted = false;
+
   static void _checkOffsetAndCount(int size, int offset, int byteCount) {
     if ((offset | byteCount) < 0 ||
         offset > size ||
@@ -53,6 +57,7 @@ class Buffer {
   bool request(int byteCount) {
     if (_start + byteCount > buffer.length) {
       _size = buffer.length - _start;
+      _isExhausted = true;
       return false;
     }
     _size = max(byteCount, _size);
@@ -72,6 +77,7 @@ class Buffer {
     _start += byteCount;
     if (_start >= buffer.length) {
       _start = buffer.length - 1;
+      _isExhausted = true;
       throw Exception('source is exhausted');
     }
 
@@ -122,6 +128,7 @@ class Buffer {
   }
 
   static bool _isPrefix(List<int> search, List<int> buffer, int start) {
+    if (start + search.length > buffer.length) return false;
     for (var i = 0; i < search.length; i++) {
       if (search[i] != buffer[start + i]) {
         return false;
@@ -156,6 +163,7 @@ class Buffer {
       }
       ++i;
     }
+    _isExhausted = true;
     return -1;
   }
 
