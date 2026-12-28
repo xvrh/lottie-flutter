@@ -150,7 +150,11 @@ class LayerParser {
             warningCallback: composition.addWarning,
           );
         case 8:
-          transform = AnimatableTransformParser.parse(reader, composition);
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            transform = AnimatableTransformParser.parse(reader, composition);
+          }
         case 9:
           var matteTypeIndex = reader.nextInt();
           if (matteTypeIndex >= MatteType.values.length) {

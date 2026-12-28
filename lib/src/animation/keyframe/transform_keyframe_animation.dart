@@ -204,10 +204,10 @@ class TransformKeyframeAnimation {
 
       _skewMatrix1.setValues(
         mCos,
-        mSin,
-        0,
-        0,
         -mSin,
+        0,
+        0,
+        mSin,
         mCos,
         0,
         0,
@@ -223,10 +223,10 @@ class TransformKeyframeAnimation {
 
       _skewMatrix2.setValues(
         1,
-        0,
-        0,
-        0,
         aTan,
+        0,
+        0,
+        0,
         1,
         0,
         0,
@@ -242,10 +242,10 @@ class TransformKeyframeAnimation {
 
       _skewMatrix3.setValues(
         mCos,
-        -mSin,
-        0,
-        0,
         mSin,
+        0,
+        0,
+        -mSin,
         mCos,
         0,
         0,

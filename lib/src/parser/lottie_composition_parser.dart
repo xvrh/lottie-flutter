@@ -48,19 +48,28 @@ class LottieCompositionParser {
           parameters.frameRate = reader.nextDouble();
         case 5:
           var version = reader.nextString();
-          var versions = version.split('.');
-          var majorVersion = int.parse(versions[0]);
-          var minorVersion = int.parse(versions[1]);
-          var patchVersion = int.parse(versions[2]);
-          if (!MiscUtils.isAtLeastVersion(
-            majorVersion,
-            minorVersion,
-            patchVersion,
-            4,
-            4,
-            0,
-          )) {
-            composition.addWarning('Lottie only supports bodymovin >= 4.4.0');
+          var versions = version.split('.').map(int.tryParse).toList();
+          if (versions case [
+            var majorVersion?,
+            var minorVersion?,
+            var patchVersion?,
+            ...,
+          ]) {
+            if (!MiscUtils.isAtLeastVersion(
+              majorVersion,
+              minorVersion,
+              patchVersion,
+              4,
+              4,
+              0,
+            )) {
+              composition.addWarning('Lottie only supports bodymovin >= 4.4.0');
+            }
+          } else {
+            throw JsonDataException(
+              'Expected a version like 5.5.7 but was "$version" '
+              'at path ${reader.getPath()}',
+            );
           }
         case 6:
           _parseLayers(
@@ -89,14 +98,18 @@ class LottieCompositionParser {
           reader.skipValue();
       }
     }
-    assert(
-      parameters.startFrame != parameters.endFrame,
-      'startFrame == endFrame (${parameters.startFrame})',
-    );
-    assert(
-      parameters.frameRate > 0,
-      'invalid framerate: ${parameters.frameRate}',
-    );
+    if (parameters.startFrame == parameters.endFrame) {
+      throw JsonDataException(
+        'Expected start (ip) and end (op) frames that give a duration '
+        'but the animation starts and ends at ${parameters.startFrame}',
+      );
+    }
+    if (parameters.frameRate <= 0) {
+      throw JsonDataException(
+        'Expected a frame rate (fr) greater than 0 '
+        'but was ${parameters.frameRate}',
+      );
+    }
 
     return composition;
   }
