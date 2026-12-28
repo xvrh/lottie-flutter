@@ -24,6 +24,7 @@
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
+- Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different. As in a group with a default transform, a callback for a position, a scale, a rotation, an anchor point or a skew always receives a progress of 0 there, e.g. a scale that grows from 0 hides the group
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
