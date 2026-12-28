@@ -51,7 +51,11 @@ class AnimatablePathValueParser {
     while (reader.hasNext()) {
       switch (reader.selectName(_propertyNames)) {
         case 0:
-          value = parse(reader, composition);
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            value = parse(reader, composition);
+          }
         case 1:
           slotId = reader.nextString();
         case 2:
@@ -78,8 +82,9 @@ class AnimatablePathValueParser {
     return value;
   }
 
-  /// Returns either an {@link AnimatablePathValue} or an {@link AnimatableSplitDimensionPathValue}.
-  static AnimatableValue<Offset, Offset> parseSplitPath(
+  /// Returns either an {@link AnimatablePathValue} or an {@link AnimatableSplitDimensionPathValue},
+  /// or null if the position has no value.
+  static AnimatableValue<Offset, Offset>? parseSplitPath(
     JsonReader reader,
     LottieComposition composition,
   ) {
@@ -95,7 +100,14 @@ class AnimatablePathValueParser {
     while (reader.peek() != Token.endObject) {
       switch (reader.selectName(_names)) {
         case 0:
-          pathAnimation = AnimatablePathValueParser.parse(reader, composition);
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            pathAnimation = AnimatablePathValueParser.parse(
+              reader,
+              composition,
+            );
+          }
         case 1:
           // A string is the expression of the whole position, which isn't
           // split.
@@ -138,6 +150,9 @@ class AnimatablePathValueParser {
 
     if (pathAnimation != null) {
       return pathAnimation;
+    }
+    if (xAnimation == null && yAnimation == null) {
+      return null;
     }
     return AnimatableSplitDimensionPathValue(xAnimation!, yAnimation!);
   }

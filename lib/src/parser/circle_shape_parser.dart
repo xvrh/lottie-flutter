@@ -38,7 +38,7 @@ class CircleShapeParser {
           position = AnimatablePathValueParser.parseSplitPath(
             reader,
             composition,
-          );
+          )!;
         case 2:
           size = AnimatableValueParser.parsePoint(reader, composition);
         case 3:
