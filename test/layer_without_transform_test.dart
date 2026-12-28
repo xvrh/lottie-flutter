@@ -75,29 +75,33 @@ void main() {
       });
 
       for (var MapEntry(key: role, value: layers) in {
-        'alone': (Map<String, Object> layer) => [layer],
-        'auto-oriented': (Map<String, Object> layer) => [
+        'alone': (Map<String, Object?> layer) => [layer],
+        'auto-oriented': (Map<String, Object?> layer) => [
           {...layer, 'ao': 1},
         ],
-        'as a parent': (Map<String, Object> layer) => [
+        'as a parent': (Map<String, Object?> layer) => [
           _solid({'parent': 1}),
           layer,
         ],
-        'as a matte': (Map<String, Object> layer) => [
+        'with a parent': (Map<String, Object?> layer) => [
+          {...layer, 'parent': 2},
+          _solid(),
+        ],
+        'as a matte': (Map<String, Object?> layer) => [
           {...layer, 'td': 1},
           _solid({'tt': 1}),
           _solid({'sc': '#00ff00'}),
         ],
-        'as an inverted matte': (Map<String, Object> layer) => [
+        'as an inverted matte': (Map<String, Object?> layer) => [
           {...layer, 'td': 1},
           _solid({'tt': 2}),
           _solid({'sc': '#00ff00'}),
         ],
-        'with a matte': (Map<String, Object> layer) => [
+        'with a matte': (Map<String, Object?> layer) => [
           _solid({'td': 1}),
           {...layer, 'tt': 1},
         ],
-        'with a mask': (Map<String, Object> layer) => [
+        'with a mask': (Map<String, Object?> layer) => [
           {
             ...layer,
             'masksProperties': [_mask],
@@ -110,15 +114,33 @@ void main() {
             await _render(layers({...layer, 'ks': <String, Object>{}})),
           );
         });
+
+        test('$role renders the same with a null transform', () async {
+          var withoutTransform = await _render(layers(layer));
+          expect(
+            await _render(layers({'ks': null, ...layer})),
+            withoutTransform,
+          );
+          expect(
+            await _render(layers({...layer, 'ks': null})),
+            withoutTransform,
+          );
+        });
       }
     });
   }
 
   test('An unsupported layer without a transform still warns', () async {
-    var composition = await _composition([_layerTypes['video']!, _solid()]);
-    LottieDrawable(composition);
+    var video = _layerTypes['video']!;
+    for (var layer in [
+      video,
+      {...video, 'ks': null},
+    ]) {
+      var composition = await _composition([layer, _solid()]);
+      LottieDrawable(composition);
 
-    expect(composition.warnings, ['Unknown layer type LayerType.unknown']);
+      expect(composition.warnings, ['Unknown layer type LayerType.unknown']);
+    }
   });
 }
 
@@ -148,7 +170,7 @@ const _mask = {
   'o': {'k': 100},
 };
 
-Map<String, Object> _solid([Map<String, Object> properties = const {}]) => {
+Map<String, Object?> _solid([Map<String, Object?> properties = const {}]) => {
   'ty': 1,
   'ind': 2,
   'sw': 6,
@@ -162,7 +184,7 @@ Map<String, Object> _solid([Map<String, Object> properties = const {}]) => {
   ...properties,
 };
 
-Future<LottieComposition> _composition(List<Map<String, Object>> layers) {
+Future<LottieComposition> _composition(List<Map<String, Object?>> layers) {
   return LottieComposition.fromBytes(
     utf8.encode(
       jsonEncode({
@@ -199,7 +221,7 @@ Future<LottieComposition> _composition(List<Map<String, Object>> layers) {
   );
 }
 
-Future<Uint8List> _render(List<Map<String, Object>> layers) async {
+Future<Uint8List> _render(List<Map<String, Object?>> layers) async {
   var composition = await _composition(layers);
   composition.images['image']!.loadedImage = await _toImage(
     (canvas) => canvas.drawColor(_blue, BlendMode.src),

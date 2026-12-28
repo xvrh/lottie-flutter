@@ -298,6 +298,33 @@ void main() {
     });
   }
 
+  // Not the skew angle: it is not read in a group that has no skew.
+  for (var property in _properties.where((p) => p.transform.isEmpty)) {
+    test('A group without a transform receives the progress for a callback of '
+        'its ${property.name}', () {
+      const layer = {
+        'ty': 4,
+        'nm': 'Layer',
+        'ind': 1,
+        'ip': 0,
+        'op': 60,
+        'ks': <String, Object>{},
+        'shapes': [
+          {'ty': 'gr', 'nm': 'Group', 'it': _square},
+        ],
+      };
+      const progresses = [0.5, 0.75, 0.25];
+      expect(
+        _progressesAt(progresses, _drawable(layer), property, const [
+          'Layer',
+          'Group',
+        ]),
+        // A composition ends 0.01 frame before its `op`.
+        [for (var progress in progresses) closeTo(progress, 0.001)],
+      );
+    });
+  }
+
   test('Changing the callback of a group does not pile up animations', () {
     var layer = _TestLayer(_drawable(_shapeLayer(const {})));
     var contentGroup = _contentGroup(layer);

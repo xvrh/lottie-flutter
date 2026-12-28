@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:vector_math/vector_math_64.dart';
 
 import '../../lottie_drawable.dart';
+import '../../model/animatable/animatable_integer_value.dart';
 import '../../model/animatable/animatable_transform.dart';
 import '../../model/content/content_model.dart';
 import '../../model/content/shape_group.dart';
@@ -281,8 +282,17 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
 
   @override
   void addValueCallback<T>(T property, LottieValueCallback<T>? callback) {
-    if (_transformAnimation != null) {
-      _transformAnimation!.applyValueCallback(_layer, property, callback);
+    var animation =
+        _transformAnimation ??
+        AnimatableTransform(opacity: AnimatableIntegerValue())
+            .createAnimation();
+    if (animation.applyValueCallback(_layer, property, callback) &&
+        _transformAnimation == null) {
+      _transformAnimation = animation;
+      var opacity = animation.opacity!
+        ..setProgress(_layer.progress)
+        ..addUpdateListener(onValueChanged);
+      _layer.addAnimation(opacity);
     }
   }
 }

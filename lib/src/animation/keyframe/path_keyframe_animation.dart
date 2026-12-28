@@ -13,10 +13,6 @@ class PathKeyframeAnimation extends KeyframeAnimation<Offset> {
   @override
   Offset getValue(Keyframe<Offset> keyframe, double keyframeProgress) {
     var pathKeyframe = keyframe as PathKeyframe;
-    if (pathKeyframe.getPath() == null) {
-      return keyframe.startValue!;
-    }
-
     if (valueCallback != null) {
       var value = getValueFromCallback(
         pathKeyframe.startFrame,
