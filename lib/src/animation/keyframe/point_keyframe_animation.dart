@@ -38,6 +38,7 @@ class PointKeyframeAnimation extends KeyframeAnimation<Offset> {
         endPoint,
         linearKeyframeProgress,
         xKeyframeProgress,
+        yInterpolatedKeyframeProgress: yKeyframeProgress,
       );
       if (value != null) {
         return value;

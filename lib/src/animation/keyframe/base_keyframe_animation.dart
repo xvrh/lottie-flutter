@@ -235,8 +235,9 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
     A? startValue,
     A? endValue,
     double linearKeyframeProgress,
-    double interpolatedKeyframeProgress,
-  ) {
+    double interpolatedKeyframeProgress, {
+    double? yInterpolatedKeyframeProgress,
+  }) {
     var loop = _loop;
     if (loop != null) {
       startValue = _addLoopDifference(loop, startValue);
@@ -250,6 +251,7 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
       linearKeyframeProgress,
       interpolatedKeyframeProgress,
       progress,
+      yInterpolatedKeyframeProgress: yInterpolatedKeyframeProgress,
     );
     if (value != null && loop != null) {
       loop.valueFromCallback = true;

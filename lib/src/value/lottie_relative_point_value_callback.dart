@@ -6,12 +6,12 @@ Offset Function(LottieFrameInfo<Offset>) relativeOffsetValueCallback(
   Offset offset,
 ) {
   return (LottieFrameInfo<Offset> frameInfo) {
-    var point = Offset.lerp(
-      frameInfo.startValue,
-      frameInfo.endValue,
-      frameInfo.interpolatedKeyframeProgress,
-    )!;
+    Offset pointAt(double progress) =>
+        Offset.lerp(frameInfo.startValue, frameInfo.endValue, progress)!;
 
-    return point.translate(offset.dx, offset.dy);
+    return Offset(
+      pointAt(frameInfo.interpolatedKeyframeProgress).dx,
+      pointAt(frameInfo.yInterpolatedKeyframeProgress).dy,
+    ).translate(offset.dx, offset.dy);
   };
 }
