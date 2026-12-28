@@ -94,6 +94,10 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   final TransformKeyframeAnimation transform;
   bool _visible = true;
 
+  /// The last progress given to the animations of this layer.
+  double get progress => _progress;
+  double _progress = 0;
+
   BaseKeyframeAnimation<double, double>? _blurAnimation;
   BaseKeyframeAnimation<double, double>? _blurDimensions;
   DropShadowKeyframeAnimation? _dropShadowAnimation;
@@ -686,6 +690,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
 
   @protected
   void setProgress(double progress) {
+    _progress = progress;
     // Time stretch should not be applied to the layer transform.
     transform.setProgress(progress);
     if (_mask != null) {
@@ -1097,6 +1102,6 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       _setDropShadowCallback(callback as LottieValueCallback<DropShadow>?);
       return;
     }
-    transform.applyValueCallback(property, callback);
+    transform.applyValueCallback(this, property, callback);
   }
 }

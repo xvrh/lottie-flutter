@@ -13,8 +13,10 @@ import '../../value/lottie_value_callback.dart';
 import '../../value/scale_xyz.dart';
 import 'base_keyframe_animation.dart';
 import 'double_keyframe_animation.dart';
+import 'integer_keyframe_animation.dart';
 import 'orientation_keyframe_animation.dart';
-import 'value_callback_keyframe_animation.dart';
+import 'path_keyframe.dart';
+import 'point_keyframe_animation.dart';
 
 class TransformKeyframeAnimation {
   TransformKeyframeAnimation(AnimatableTransform animatableTransform)
@@ -333,97 +335,67 @@ class TransformKeyframeAnimation {
     return _matrix;
   }
 
-  bool applyValueCallback<T>(T property, LottieValueCallback<T>? callback) {
+  /// Sets the callback of [property]. [layer] is the one that gives its progress
+  /// to this transform.
+  bool applyValueCallback<T>(
+    BaseLayer layer,
+    T property,
+    LottieValueCallback<T>? callback,
+  ) {
+    A addToLayer<A extends BaseKeyframeAnimation>(A animation) {
+      layer.addAnimation(animation);
+      return animation..setProgress(layer.progress);
+    }
+
+    // With a PathKeyframe, like in a file, the progress can go beyond 0-1.
+    PointKeyframeAnimation newPoint() => addToLayer(
+      PointKeyframeAnimation([
+        PathKeyframe(
+          layer.layerModel.composition,
+          Keyframe.nonAnimated(Offset.zero),
+        ),
+      ]),
+    );
+    PointKeyframeAnimation newScale() => addToLayer(
+      PointKeyframeAnimation([Keyframe.nonAnimated(const Offset(1, 1))]),
+    );
+    DoubleKeyframeAnimation newDouble(double value) =>
+        addToLayer(DoubleKeyframeAnimation([Keyframe.nonAnimated(value)]));
+    IntegerKeyframeAnimation newInteger(int value) =>
+        addToLayer(IntegerKeyframeAnimation([Keyframe.nonAnimated(value)]));
+
     if (property == LottieProperty.transformAnchorPoint) {
-      if (_anchorPoint == null) {
-        _anchorPoint = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<Offset>?,
-          Offset.zero,
-        );
-      } else {
-        _anchorPoint!.setValueCallback(
-          callback as LottieValueCallback<Offset>?,
-        );
-      }
+      _anchorPoint ??= newPoint();
+      _anchorPoint!.setValueCallback(callback as LottieValueCallback<Offset>?);
     } else if (property == LottieProperty.transformPosition) {
-      if (_position == null) {
-        _position = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<Offset>?,
-          Offset.zero,
-        );
-      } else {
-        _position!.setValueCallback(callback as LottieValueCallback<Offset>?);
-      }
+      _position ??= newPoint();
+      _position!.setValueCallback(callback as LottieValueCallback<Offset>?);
     } else if (property == LottieProperty.transformScale) {
-      if (_scale == null) {
-        _scale = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<Offset>?,
-          const Offset(1, 1),
-        );
-      } else {
-        _scale!.setValueCallback(callback as LottieValueCallback<Offset>?);
-      }
+      _scale ??= newScale();
+      _scale!.setValueCallback(callback as LottieValueCallback<Offset>?);
     } else if (property == LottieProperty.transformRotation) {
-      if (_rotation == null) {
-        _rotation = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>?,
-          0.0,
-        );
-      } else {
-        _rotation!.setValueCallback(callback as LottieValueCallback<double>?);
-      }
+      _rotation ??= newDouble(0);
+      _rotation!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformOpacity) {
-      if (_opacity == null) {
-        _opacity = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<int>?,
-          100,
-        );
-      } else {
-        _opacity!.setValueCallback(callback as LottieValueCallback<int>?);
-      }
+      _opacity ??= newInteger(100);
+      _opacity!.setValueCallback(callback as LottieValueCallback<int>?);
     } else if (property == LottieProperty.transformStartOpacity) {
-      if (_startOpacity == null) {
-        _startOpacity = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>?,
-          100,
-        );
-      } else {
-        _startOpacity!.setValueCallback(
-          callback as LottieValueCallback<double>?,
-        );
-      }
+      _startOpacity ??= newDouble(100);
+      _startOpacity!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformEndOpacity) {
-      if (_endOpacity == null) {
-        _endOpacity = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>?,
-          100,
-        );
-      } else {
-        _endOpacity!.setValueCallback(callback as LottieValueCallback<double>?);
-      }
+      _endOpacity ??= newDouble(100);
+      _endOpacity!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformRotationX) {
-      if (_rotationX == null) {
-        _rotationX = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>?,
-          0.0,
-        );
-      } else {
-        _rotationX!.setValueCallback(callback as LottieValueCallback<double>?);
-      }
+      _rotationX ??= newDouble(0);
+      _rotationX!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformRotationY) {
-      if (_rotationY == null) {
-        _rotationY = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<double>?,
-          0.0,
-        );
-      } else {
-        _rotationY!.setValueCallback(callback as LottieValueCallback<double>?);
-      }
+      _rotationY ??= newDouble(0);
+      _rotationY!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformSkew) {
-      _skew ??= DoubleKeyframeAnimation([Keyframe.nonAnimated(0.0)]);
+      _skew ??= newDouble(0);
       _skew!.setValueCallback(callback as LottieValueCallback<double>?);
     } else if (property == LottieProperty.transformSkewAngle) {
-      _skewAngle ??= DoubleKeyframeAnimation([Keyframe.nonAnimated(0.0)]);
+      _skewAngle ??= newDouble(0);
       _skewAngle!.setValueCallback(callback as LottieValueCallback<double>?);
     } else {
       return false;

@@ -152,7 +152,7 @@ class RepeaterContent
 
   @override
   void addValueCallback<T>(T property, LottieValueCallback<T>? callback) {
-    if (_transform.applyValueCallback(property, callback)) {
+    if (_transform.applyValueCallback(layer, property, callback)) {
       return;
     }
 
