@@ -26,6 +26,13 @@ class SplitDimensionPathKeyframeAnimation
     }
   }
 
+  /// Only known for a callback: without one, an auto-oriented layer still turns
+  /// back for a frame where the loop jumps.
+  @override
+  int get loopRepetition => valueCallback?.isUserCallback ?? false
+      ? _xAnimation.loopRepetition + _yAnimation.loopRepetition
+      : 0;
+
   @override
   Offset get value {
     // x and y have their own keyframes: like ValueCallbackKeyframeAnimation,

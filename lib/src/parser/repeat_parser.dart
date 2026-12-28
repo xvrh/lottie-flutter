@@ -33,7 +33,11 @@ class RepeaterParser {
         case 2:
           offset = AnimatableValueParser.parseFloat(reader, composition);
         case 3:
-          transform = AnimatableTransformParser.parse(reader, composition);
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            transform = AnimatableTransformParser.parse(reader, composition);
+          }
         case 4:
           hidden = reader.nextBoolean();
         default:
@@ -45,7 +49,7 @@ class RepeaterParser {
       name: name,
       copies: copies!,
       offset: offset!,
-      transform: transform!,
+      transform: transform ?? AnimatableTransform(),
       hidden: hidden,
     );
   }

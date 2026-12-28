@@ -16,12 +16,18 @@ class ValueDelegate<T> {
   final T property;
   final T? value;
   final T Function(LottieFrameInfo<T>)? callback;
+  final bool _isRelative;
 
-  ValueDelegate._(this.keyPath, this.property, this.value, this.callback)
-    : assert(
-        value == null || callback == null,
-        "Value and callback can't be both specified.",
-      );
+  ValueDelegate._(
+    this.keyPath,
+    this.property,
+    this.value,
+    this.callback, [
+    this._isRelative = false,
+  ]) : assert(
+         value == null || callback == null,
+         "Value and callback can't be both specified.",
+       );
 
   int get callbackHash => callback.hashCode;
 
@@ -36,7 +42,13 @@ class ValueDelegate<T> {
       assert(callback == null);
       callback = relativeOffsetValueCallback(relative);
     }
-    return ValueDelegate<Offset>._(keyPath, property, value, callback);
+    return ValueDelegate<Offset>._(
+      keyPath,
+      property,
+      value,
+      callback,
+      relative != null,
+    );
   }
 
   static ValueDelegate<double> _double(
@@ -447,14 +459,16 @@ class ResolvedValueDelegate<T> {
 
   ResolvedValueDelegate(this.valueDelegate, this.keyPaths)
     : valueCallback = LottieValueCallback(valueDelegate.value)
-        ..callback = valueDelegate.callback;
+        ..callback = valueDelegate.callback
+        ..isRelative = valueDelegate._isRelative;
 
   T get property => valueDelegate.property;
 
   void updateDelegate(ValueDelegate<T> delegate) {
     valueCallback
       ..setValue(delegate.value)
-      ..callback = delegate.callback;
+      ..callback = delegate.callback
+      ..isRelative = delegate._isRelative;
   }
 
   void clear() {
