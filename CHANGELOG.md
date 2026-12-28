@@ -13,6 +13,7 @@
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
+- Fix an animation failing to load, or crashing when it is drawn, when a repeater has no transform (`tr`) or a `null` one, or when its transform has no start or end opacity (`so`, `eo`). A missing transform doesn't move the copies, and a missing opacity is 100%
 - Fix an unrelated layer being used as a track matte, and disappearing, when it is above a matte that is an unsupported layer, e.g. a video. That matte is now ignored: the layer that uses it is drawn without a matte
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
