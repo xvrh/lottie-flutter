@@ -20,6 +20,7 @@
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
 - Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different
 - Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different
+- Fix a layer ignoring the position, rotation and scale of its parent when the parent is an unsupported layer, e.g. a video. The parent itself is still not drawn
 - Release the easing curves with the animations that use them: they stayed in memory until the app was closed
 - Fix text wrapped in a text box losing the last characters of its lines, which also moved centered and right-aligned lines. A wrapped paragraph now keeps its leading spaces, like lottie-web
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes

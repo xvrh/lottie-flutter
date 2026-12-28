@@ -14,6 +14,7 @@ import '../../value/lottie_value_callback.dart';
 import '../key_path.dart';
 import 'base_layer.dart';
 import 'layer.dart';
+import 'null_layer.dart';
 import 'shape_layer.dart';
 
 class CompositionLayer extends BaseLayer {
@@ -31,6 +32,10 @@ class CompositionLayer extends BaseLayer {
 
   bool? _hasMatte;
   bool? _hasMasks;
+
+  /// The unsupported layers that are the parent of another one: they are not
+  /// drawn, but their transform applies to their children.
+  final List<BaseLayer> _unsupportedParents = <BaseLayer>[];
 
   CompositionLayer(
     LottieDrawable lottieDrawable,
@@ -88,6 +93,30 @@ class CompositionLayer extends BaseLayer {
           case MatteType.unknown:
             break;
         }
+      }
+    }
+
+    late final parentIds = {for (var lm in layerModels) lm.parentId};
+    late final modelsById = {
+      for (var lm in layerModels.reversed) lm.id: lm,
+      for (var layer in layerMap.values) layer.layerModel.id: layer.layerModel,
+    };
+    bool hasRoot(Layer lm) {
+      Layer? ancestor = lm;
+      for (var i = 0; ancestor != null && i < modelsById.length; i++) {
+        ancestor = modelsById[ancestor.parentId];
+      }
+      return ancestor == null;
+    }
+
+    for (var lm in layerModels) {
+      if (lm.layerType == LayerType.unknown &&
+          !layerMap.containsKey(lm.id) &&
+          parentIds.contains(lm.id) &&
+          hasRoot(lm)) {
+        var layer = NullLayer(lottieDrawable, lm);
+        layerMap[lm.id] = layer;
+        _unsupportedParents.add(layer);
       }
     }
 
@@ -193,6 +222,9 @@ class CompositionLayer extends BaseLayer {
     }
     for (var i = _layers.length - 1; i >= 0; i--) {
       _layers[i].setProgress(progress);
+    }
+    for (var layer in _unsupportedParents) {
+      layer.setProgress(progress);
     }
   }
 
