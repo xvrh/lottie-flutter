@@ -23,6 +23,7 @@
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes
 - Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
 - Fix the opacity of a solid layer being applied twice, e.g. 50% was drawn as 25%: a translucent solid is now more visible, like in lottie-web
+- Fix the opacity of a text layer being applied twice, e.g. 50% was drawn as 25%: a translucent text is now more visible, like in lottie-web
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix `ValueDelegate.transformPosition`, and `ValueDelegate.position` for a shape, being ignored when the x and y of the position are animated separately ("Separate Dimensions" in After Effects). The callback receives the current position as both `startValue` and `endValue`, and `overallProgress` as its three progress values. It can go out of the 0-1 range, in a pre-composition that is moved or stretched in time or in a layer oriented along its path, so clamp it before giving it to a `Curve`

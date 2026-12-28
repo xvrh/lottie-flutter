@@ -167,7 +167,7 @@ class TextLayer extends BaseLayer {
   /// Configures the [_fillPaint] and [_strokePaint] used for drawing based on the
   /// currently active text ranges.
   ///
-  /// [parentAlpha] is a value from 0 to 255 indicating the alpha of the parented layer.
+  /// [parentAlpha] is a value from 0 to 255 that already includes the opacity of this layer.
   void _configurePaint(
     DocumentData documentData,
     int parentAlpha,
@@ -199,24 +199,12 @@ class TextLayer extends BaseLayer {
       alpha: _strokePaint.color.a,
     );
 
-    // These opacity values are in the range 0 to 100.
-    var transformOpacity = (transform.opacity?.value ?? 100).clamp(0, 100);
+    // This opacity value is in the range 0 to 100.
     var textRangeOpacity =
         _opacityAnimation != null && _isIndexInRangeSelection(indexInDocument)
         ? _opacityAnimation!.value.clamp(0, 100)
         : 100;
-
-    // This alpha value needs to be in the range 0 to 255 to be applied to the Paint
-    // instances. We map the layer transform's opacity into that range and multiply it by
-    // the fractional opacity of the text range and the parent.
-    var alpha =
-        (transformOpacity *
-                255 /
-                100 *
-                (textRangeOpacity / 100) *
-                parentAlpha /
-                255)
-            .round();
+    var alpha = (parentAlpha * textRangeOpacity / 100).round();
     _fillPaint.setAlpha(alpha);
     _strokePaint.setAlpha(alpha);
 
