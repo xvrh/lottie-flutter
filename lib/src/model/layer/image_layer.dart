@@ -74,13 +74,18 @@ class ImageLayer extends BaseLayer {
   void addValueCallback<T>(T property, LottieValueCallback<T>? callback) {
     super.addValueCallback(property, callback);
     if (property == LottieProperty.colorFilter) {
+      if (_colorFilterAnimation != null) {
+        removeAnimation(_colorFilterAnimation);
+      }
+
       if (callback == null) {
         _colorFilterAnimation = null;
       } else {
         _colorFilterAnimation = ValueCallbackKeyframeAnimation(
           callback as LottieValueCallback<ColorFilter>,
           null,
-        );
+        )..addUpdateListener(invalidateSelf);
+        addAnimation(_colorFilterAnimation);
       }
     }
   }

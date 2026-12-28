@@ -77,15 +77,24 @@ class SolidLayer extends BaseLayer {
   void addValueCallback<T>(T property, LottieValueCallback<T>? callback) {
     super.addValueCallback(property, callback);
     if (property == LottieProperty.colorFilter) {
+      if (_colorFilterAnimation != null) {
+        removeAnimation(_colorFilterAnimation);
+      }
+
       if (callback == null) {
         _colorFilterAnimation = null;
       } else {
         _colorFilterAnimation = ValueCallbackKeyframeAnimation(
           callback as LottieValueCallback<ColorFilter>,
           null,
-        );
+        )..addUpdateListener(invalidateSelf);
+        addAnimation(_colorFilterAnimation);
       }
     } else if (property == LottieProperty.color) {
+      if (_colorAnimation != null) {
+        removeAnimation(_colorAnimation);
+      }
+
       if (callback == null) {
         _colorAnimation = null;
         paint.color = layerModel.solidColor;
@@ -93,7 +102,8 @@ class SolidLayer extends BaseLayer {
         _colorAnimation = ValueCallbackKeyframeAnimation(
           callback as LottieValueCallback<Color>,
           null,
-        );
+        )..addUpdateListener(invalidateSelf);
+        addAnimation(_colorAnimation);
       }
     }
   }

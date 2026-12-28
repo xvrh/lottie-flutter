@@ -8,7 +8,6 @@ import '../../model/content/shape_stroke.dart';
 import '../../model/layer/base_layer.dart';
 import '../../value/lottie_value_callback.dart';
 import '../keyframe/base_keyframe_animation.dart';
-import '../keyframe/value_callback_keyframe_animation.dart';
 import 'base_stroke_content.dart';
 
 class StrokeContent extends BaseStrokeContent {
@@ -16,7 +15,6 @@ class StrokeContent extends BaseStrokeContent {
   final String? name;
   final bool _hidden;
   final BaseKeyframeAnimation<Color, Color> _colorAnimation;
-  BaseKeyframeAnimation<ColorFilter, ColorFilter?>? _colorFilterAnimation;
 
   StrokeContent(
     LottieDrawable lottieDrawable,
@@ -48,9 +46,6 @@ class StrokeContent extends BaseStrokeContent {
     paint.color = _colorAnimation.value.withAlpha(
       (paint.color.a * 255).toInt(),
     );
-    if (_colorFilterAnimation != null) {
-      paint.colorFilter = _colorFilterAnimation!.value;
-    }
     super.draw(canvas, parentMatrix, parentAlpha: parentAlpha);
   }
 
@@ -59,20 +54,6 @@ class StrokeContent extends BaseStrokeContent {
     super.addValueCallback(property, callback);
     if (property == LottieProperty.strokeColor) {
       _colorAnimation.setValueCallback(callback as LottieValueCallback<Color>?);
-    } else if (property == LottieProperty.colorFilter) {
-      if (_colorFilterAnimation != null) {
-        layer.removeAnimation(_colorFilterAnimation);
-      }
-
-      if (callback == null) {
-        _colorFilterAnimation = null;
-      } else {
-        _colorFilterAnimation = ValueCallbackKeyframeAnimation(
-          callback as LottieValueCallback<ColorFilter>,
-          null,
-        )..addUpdateListener(onUpdateListener);
-        layer.addAnimation(_colorAnimation);
-      }
     }
   }
 }

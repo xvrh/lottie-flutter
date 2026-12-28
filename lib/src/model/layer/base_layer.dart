@@ -196,6 +196,9 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       return;
     }
     _animations.add(newAnimation);
+    if (_progress != 0) {
+      newAnimation.setProgress(_progress);
+    }
   }
 
   void removeAnimation(BaseKeyframeAnimation? animation) {
