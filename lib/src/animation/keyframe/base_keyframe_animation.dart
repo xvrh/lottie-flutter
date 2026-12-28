@@ -354,13 +354,13 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
   int get loopRepetition => _loop?.position.repetition ?? 0;
 
   void setValueCallback(LottieValueCallback<A>? valueCallback) {
-    if (this.valueCallback != null) {
-      this.valueCallback!.setAnimation(null);
+    if (valueCallback == this.valueCallback) {
+      return;
     }
+    this.valueCallback?.removeAnimation(this);
     this.valueCallback = valueCallback;
-    if (valueCallback != null) {
-      valueCallback.setAnimation(this);
-    }
+    valueCallback?.addAnimation(this);
+    notifyListeners();
   }
 
   bool get hasValueCallback => valueCallback != null;

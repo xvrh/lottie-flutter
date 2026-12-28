@@ -6,8 +6,8 @@ import 'lottie_frame_info.dart';
 class LottieValueCallback<T> {
   LottieValueCallback(this._value);
 
-  BaseKeyframeAnimation? _animation;
-  BaseKeyframeAnimation? get animation => _animation;
+  /// The animations that use this callback: a key path can match several.
+  final _animations = <BaseKeyframeAnimation>[];
 
   /// This can be set with {@link #setValue(Object)} to use a value instead of deferring
   /// to the callback.
@@ -30,8 +30,8 @@ class LottieValueCallback<T> {
 
   void setValue(T? value) {
     _value = value;
-    if (_animation != null) {
-      _animation!.notifyListeners();
+    for (var animation in _animations) {
+      animation.notifyListeners();
     }
   }
 
@@ -57,7 +57,11 @@ class LottieValueCallback<T> {
     );
   }
 
-  void setAnimation(BaseKeyframeAnimation? animation) {
-    _animation = animation;
+  void addAnimation(BaseKeyframeAnimation animation) {
+    _animations.add(animation);
+  }
+
+  void removeAnimation(BaseKeyframeAnimation animation) {
+    _animations.remove(animation);
   }
 }
