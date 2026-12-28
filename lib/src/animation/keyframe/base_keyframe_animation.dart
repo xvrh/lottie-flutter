@@ -64,6 +64,7 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
       return;
     }
     _progress = progress;
+    callbackComparison?.isDone = false;
     // A value callback receives the progress inside the keyframe, so its result
     // can change even when the keyframe values are equal.
     var ignoreConstantKeyframes =
@@ -73,6 +74,7 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
       ignoreConstantKeyframes: ignoreConstantKeyframes,
     )) {
       notifyListeners();
+      callbackComparison?.isDone = true;
     }
   }
 
@@ -124,7 +126,39 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
     }
   }
 
+  /// Null until there is a [valueCallback].
+  CallbackComparison? callbackComparison;
+
+  /// For a fixed value, as [setProgress] only notifies of the keyframes.
+  void compareCallbackValue() {
+    var comparison = callbackComparison;
+    if (comparison == null ||
+        valueCallback == null ||
+        _loop != null ||
+        comparison.isDone) {
+      return;
+    }
+    // The callback could throw there.
+    if (_progress < 0 || _progress > 1) {
+      comparison._isSkipped = true;
+      return;
+    }
+    if ((comparison.isValueChanged ?? hasNewValue)() || comparison._isSkipped) {
+      notifyListeners();
+    }
+    comparison
+      .._isSkipped = false
+      ..isDone = true;
+  }
+
+  @protected
+  bool hasNewValue() {
+    var previousValue = _cachedGetValue;
+    return value != previousValue;
+  }
+
   void notifyListeners() {
+    callbackComparison?.isDone = false;
     for (var listener in listeners) {
       listener();
     }
@@ -349,6 +383,7 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
   @protected
   set progress(double value) {
     _progress = value;
+    callbackComparison?.isDone = false;
   }
 
   /// The repetition of the keyframes that a `loopOut` or `loopIn` expression
@@ -361,7 +396,10 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
     }
     this.valueCallback?.removeAnimation(this);
     this.valueCallback = valueCallback;
-    valueCallback?.addAnimation(this);
+    if (valueCallback != null) {
+      valueCallback.addAnimation(this);
+      callbackComparison ??= CallbackComparison();
+    }
     notifyListeners();
   }
 
@@ -599,6 +637,18 @@ class _KeyframesWrapperImpl<T> implements _KeyframesWrapper<T> {
     _cachedInterpolatedProgress = progress;
     return false;
   }
+}
+
+/// The state of [BaseKeyframeAnimation.compareCallbackValue].
+class CallbackComparison {
+  /// Replaces [BaseKeyframeAnimation.hasNewValue] for a listener that reads more
+  /// than [BaseKeyframeAnimation.value].
+  bool Function()? isValueChanged;
+
+  /// Whether the listeners know what the callback gives at the current progress.
+  bool isDone = false;
+
+  bool _isSkipped = false;
 }
 
 /// The state of a [KeyframeLoop] in an animation.

@@ -1,3 +1,7 @@
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+
 import '../../value/keyframe.dart';
 import '../../value/lottie_value_callback.dart';
 import 'base_keyframe_animation.dart';
@@ -34,18 +38,35 @@ class ValueCallbackKeyframeAnimation<K extends Object, A extends Object?>
     }
   }
 
+  A? _lastValue;
+
+  @override
+  bool hasNewValue() {
+    var previousValue = _lastValue;
+    var value = this.value;
+    return value is List && previousValue is List
+        ? !listEquals(value, previousValue)
+        : value != previousValue;
+  }
+
   @override
   A get value {
-    return valueCallback!.getValueInternal(
+    // The callback may change the list that it receives.
+    var callbackValue = switch (valueCallbackValue) {
+      List<Color> colors => List.of(colors) as A,
+      var value => value,
+    };
+    return _lastValue =
+        valueCallback!.getValueInternal(
           0.0,
           0.0,
-          valueCallbackValue,
-          valueCallbackValue,
+          callbackValue,
+          callbackValue,
           progress,
           progress,
           progress,
         ) ??
-        valueCallbackValue;
+        callbackValue;
   }
 
   @override

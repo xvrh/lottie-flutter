@@ -163,11 +163,11 @@ void main() {
         keyPath,
         [4, 25],
       );
-      expect([for (var info in infos) info.startValue], [1.5, 1.5]);
-      expect([for (var info in infos) info.endValue], [1.5, 1.5]);
+      expect([for (var info in infos) info.startValue], [1.5, 1.5, 1.5, 1.5]);
+      expect([for (var info in infos) info.endValue], [1.5, 1.5, 1.5, 1.5]);
       expect(
         [for (var info in infos) info.overallProgress],
-        [_near(0.1), _near(0.625)],
+        [_near(0.1), _near(0.1), _near(0.625), _near(0.625)],
       );
     });
 

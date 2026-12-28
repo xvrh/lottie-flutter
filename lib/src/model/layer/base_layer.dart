@@ -11,6 +11,7 @@ import '../../animation/keyframe/base_keyframe_animation.dart';
 import '../../animation/keyframe/double_keyframe_animation.dart';
 import '../../animation/keyframe/drop_shadow_keyframe_animation.dart';
 import '../../animation/keyframe/mask_keyframe_animation.dart';
+import '../../animation/keyframe/split_dimension_path_keyframe_animation.dart';
 import '../../animation/keyframe/transform_keyframe_animation.dart';
 import '../../animation/keyframe/value_callback_keyframe_animation.dart';
 import '../../composition.dart';
@@ -709,6 +710,32 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     }
     for (var i = 0; i < _animations.length; i++) {
       _animations[i].setProgress(progress);
+    }
+  }
+
+  /// The callbacks of a layer that isn't drawn are not called: they could throw.
+  void compareCallbackValues() {
+    if (!_visible || layerModel.isHidden) {
+      return;
+    }
+    _buildParentLayerListIfNeeded();
+    for (var parentLayer in _parentLayers!) {
+      parentLayer.transform.compareCallbackValues();
+    }
+    transform.compareCallbackValues();
+    transform.opacity?.compareCallbackValue();
+    compareContentCallbackValues();
+    _matteLayer?.compareCallbackValues();
+  }
+
+  /// [compareCallbackValues] for what [drawLayer] and the effects use.
+  @protected
+  void compareContentCallbackValues() {
+    for (var animation in _animations) {
+      // A split position notifies each time the progress changes.
+      if (animation is! SplitDimensionPathKeyframeAnimation) {
+        animation.compareCallbackValue();
+      }
     }
   }
 

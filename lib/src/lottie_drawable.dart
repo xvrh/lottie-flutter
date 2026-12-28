@@ -60,10 +60,12 @@ class LottieDrawable {
     if (_enableMergePaths == value) return;
     _enableMergePaths = value;
 
+    _progressAliases.clear();
+    // If a callback throws, the new layers are still to paint.
+    _isNextFrameDirty |= _delegates != null;
     _compositionLayer = _createCompositionLayer();
     _valueDelegates = [];
     _updateValueDelegates(_delegates?.values);
-    _progressAliases.clear();
     if (_progress case var progress?) {
       _compositionLayer.setProgress(progress);
     }
@@ -96,15 +98,23 @@ class LottieDrawable {
       frameRate: frameRate,
     );
     if (roundedProgress != _progress) {
-      _isDirty = false;
+      var isForced = _isNextFrameDirty;
+      _isDirty = isForced;
+      // If a callback throws, the changes found before it are still to paint.
+      _isNextFrameDirty = true;
       var previousProgress = _progress;
       _progress = roundedProgress;
       _compositionLayer.setProgress(roundedProgress);
+      if (_valueDelegates.isNotEmpty) {
+        _compositionLayer.compareCallbackValues();
+      }
+      _isNextFrameDirty = false;
       if (!_isDirty && frameRate != FrameRate.max && previousProgress != null) {
         var alias = _progressAliases[previousProgress] ?? previousProgress;
         _progressAliases[roundedProgress] = alias;
       }
       if (previousProgress != null &&
+          !isForced &&
           frameRate == FrameRate.composition &&
           _delegates == null) {
         // Nothing but the composition decides what this drawable reports:
@@ -121,12 +131,19 @@ class LottieDrawable {
   }
 
   int _delegatesHash = 0;
+  bool _isNextFrameDirty = false;
   LottieDelegates? get delegates => _delegates;
   set delegates(LottieDelegates? delegates) {
     if (_delegates != delegates) {
       _delegates = delegates;
       _updateValueDelegates(delegates?.values);
-      _delegatesHash = _computeValueDelegateHash(delegates);
+      var delegatesHash = _computeValueDelegateHash(delegates);
+      if (delegatesHash != _delegatesHash) {
+        _delegatesHash = delegatesHash;
+        _progressAliases.clear();
+        // The cache may draw this frame without reading the new values.
+        _isNextFrameDirty = true;
+      }
     }
   }
 
@@ -282,6 +299,9 @@ class LottieDrawable {
       // composition layer already clips to its bounds.
       canvas.clipRect(destinationRect);
     }
+    var isNextFrameDirty = _isNextFrameDirty;
+    // If a callback throws, this frame is still to paint.
+    _isNextFrameDirty |= _delegates != null;
     var cacheUsed = false;
     if (renderCache != null) {
       var progressForCache = _progressAliases[progress] ?? progress;
@@ -303,6 +323,7 @@ class LottieDrawable {
       _matrix.setSourceToDestinationScale(sourceRect, destinationSize);
       _compositionLayer.draw(canvas, _matrix, parentAlpha: 255);
     }
+    _isNextFrameDirty = cacheUsed && isNextFrameDirty;
     canvas.restore();
   }
 }

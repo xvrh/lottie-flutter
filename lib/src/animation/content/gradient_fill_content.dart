@@ -53,7 +53,7 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
       _opacityAnimation = _fill.opacity.createAnimation(),
       _startPointAnimation = _fill.startPoint.createAnimation(),
       _endPointAnimation = _fill.endPoint.createAnimation() {
-    _colorAnimation.addUpdateListener(invalidate);
+    _colorAnimation.addUpdateListener(_onColorsChanged);
     layer.addAnimation(_colorAnimation);
 
     _opacityAnimation.addUpdateListener(invalidate);
@@ -71,6 +71,11 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
 
   void invalidate() {
     lottieDrawable.invalidateSelf();
+  }
+
+  void _onColorsChanged() {
+    _colorCallbackAnimation?.valueCallbackValue = _colorAnimation.value.colors;
+    invalidate();
   }
 
   @override
@@ -211,10 +216,8 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
   ) {
     var colorCallbackAnimation = _colorCallbackAnimation;
     if (colorCallbackAnimation != null) {
-      // The callback gets a copy of the current colors as its start/end value.
-      // Its result is not written back into `colors`: the color animation
+      // The result is not written back into `colors`: the color animation
       // reuses that list for the next frames.
-      colorCallbackAnimation.valueCallbackValue = List.of(gradientColor.colors);
       return gradientColor.withColors(colorCallbackAnimation.value);
     }
     return (gradientColor.colors, gradientColor.positions);
@@ -266,7 +269,7 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
         _radialGradientCache.clear();
         _colorCallbackAnimation = ValueCallbackKeyframeAnimation(
           callback as LottieValueCallback<List<Color>>,
-          <Color>[],
+          _colorAnimation.value.colors,
         )..addUpdateListener(invalidate);
         layer.addAnimation(_colorCallbackAnimation);
       }

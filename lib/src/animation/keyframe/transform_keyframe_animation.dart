@@ -18,6 +18,7 @@ import 'integer_keyframe_animation.dart';
 import 'orientation_keyframe_animation.dart';
 import 'path_keyframe.dart';
 import 'point_keyframe_animation.dart';
+import 'split_dimension_path_keyframe_animation.dart';
 
 class TransformKeyframeAnimation {
   TransformKeyframeAnimation(AnimatableTransform animatableTransform)
@@ -138,6 +139,67 @@ class TransformKeyframeAnimation {
     _skewAngle?.setProgress(progress);
   }
 
+  /// Compares the callbacks of the properties that [getMatrix] reads.
+  void compareCallbackValues() {
+    _anchorPoint?.compareCallbackValue();
+    // A split position notifies each time the progress changes.
+    if (_position is! SplitDimensionPathKeyframeAnimation) {
+      _position?.compareCallbackValue();
+    }
+    _scale?.compareCallbackValue();
+    _rotation?.compareCallbackValue();
+    _rotationX?.compareCallbackValue();
+    _rotationY?.compareCallbackValue();
+    _skew?.compareCallbackValue();
+    _skewAngle?.compareCallbackValue();
+  }
+
+  (Offset, double)? _lastOrientedPosition;
+
+  bool _isOrientedPositionChanged() {
+    var previous = _lastOrientedPosition;
+    return _readOrientedPosition(_position!, isComparing: true) != previous;
+  }
+
+  /// The value of [position] and the angle of its path there, in radians.
+  (Offset, double) _readOrientedPosition(
+    BaseKeyframeAnimation<Offset, Offset> position, {
+    bool isComparing = false,
+  }) {
+    var currentProgress = position.progress;
+    var currentPosition = position.value;
+    var repetition = position.loopRepetition;
+    var delta = position.valueCallback?.isUserCallback ?? false
+        ? _callbackAutoOrientDelta
+        : _autoOrientDelta;
+    var previousProgress = currentProgress - delta;
+    var nextProgress = currentProgress + delta;
+    if (isComparing) {
+      // The callback may throw out of 0-1, for a frame that isn't even drawn.
+      previousProgress = max(previousProgress, 0);
+      nextProgress = min(nextProgress, 1);
+    }
+    // A centered difference over one frame. setProgress clamps to the keyframes range,
+    // so this degrades to a one-sided difference on the first and last frame. A
+    // looping position jumps back between two repetitions: the difference then stays
+    // on the side of the current one.
+    position.setProgress(previousProgress);
+    var previousPosition = position.loopRepetition == repetition
+        ? position.value
+        : currentPosition;
+    position.setProgress(nextProgress);
+    var nextPosition = position.loopRepetition == repetition
+        ? position.value
+        : currentPosition;
+    position
+      ..setProgress(currentProgress)
+      ..callbackComparison?.isDone = true;
+    var dx = nextPosition.dx - previousPosition.dx;
+    var dy = nextPosition.dy - previousPosition.dy;
+    var angle = dx != 0 || dy != 0 ? atan2(dy, dx) : 0.0;
+    return _lastOrientedPosition = (currentPosition, angle);
+  }
+
   Matrix4 getMatrix() {
     _matrix.reset();
 
@@ -152,30 +214,9 @@ class TransformKeyframeAnimation {
     // property is then applied on top of it, like After Effects does.
     if (_autoOrient) {
       if (_position case var position?) {
-        var currentProgress = position.progress;
-        var currentPosition = position.value;
-        var repetition = position.loopRepetition;
-        var delta = position.valueCallback?.isUserCallback ?? false
-            ? _callbackAutoOrientDelta
-            : _autoOrientDelta;
-        // A centered difference over one frame. setProgress clamps to the keyframes range,
-        // so this degrades to a one-sided difference on the first and last frame. A
-        // looping position jumps back between two repetitions: the difference then stays
-        // on the side of the current one.
-        position.setProgress(currentProgress - delta);
-        var previousPosition = position.loopRepetition == repetition
-            ? position.value
-            : currentPosition;
-        position.setProgress(currentProgress + delta);
-        var nextPosition = position.loopRepetition == repetition
-            ? position.value
-            : currentPosition;
-        position.setProgress(currentProgress);
-        var dx = nextPosition.dx - previousPosition.dx;
-        var dy = nextPosition.dy - previousPosition.dy;
-        if (dx != 0 || dy != 0) {
-          // rotateZ expects radians, so atan2's result is used as-is.
-          _matrix.rotateZ(atan2(dy, dx));
+        var (_, angle) = _readOrientedPosition(position);
+        if (angle != 0) {
+          _matrix.rotateZ(angle);
         }
       }
     }
@@ -355,7 +396,9 @@ class TransformKeyframeAnimation {
   ) {
     A addToLayer<A extends BaseKeyframeAnimation>(A animation) {
       layer.addAnimation(animation);
-      return animation..setProgress(layer.progress);
+      return animation
+        ..setProgress(layer.progress)
+        ..addUpdateListener(layer.invalidateSelf);
     }
 
     // With a PathKeyframe, like in a file, the progress can go beyond 0-1.
@@ -382,6 +425,10 @@ class TransformKeyframeAnimation {
       _position ??= newPoint();
       _position!.setValueCallback(callback as LottieValueCallback<Offset>?);
       _callbackAutoOrientDelta = _frameProgress(layer.layerModel.composition);
+      if (_autoOrient) {
+        _position!.callbackComparison?.isValueChanged =
+            _isOrientedPositionChanged;
+      }
     } else if (property == LottieProperty.transformScale) {
       _scale ??= newScale();
       _scale!.setValueCallback(callback as LottieValueCallback<Offset>?);

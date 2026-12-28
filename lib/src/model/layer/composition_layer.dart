@@ -183,6 +183,16 @@ class CompositionLayer extends BaseLayer {
   }
 
   @override
+  void compareContentCallbackValues() {
+    super.compareContentCallbackValues();
+    for (var layer in _layers) {
+      if (!_unusedMattes.contains(layer)) {
+        layer.compareCallbackValues();
+      }
+    }
+  }
+
+  @override
   Rect getBounds(Matrix4 parentMatrix, {required bool applyParents}) {
     var bounds = super.getBounds(parentMatrix, applyParents: applyParents);
     for (var i = _layers.length - 1; i >= 0; i--) {

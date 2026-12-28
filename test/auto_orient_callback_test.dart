@@ -92,20 +92,22 @@ void main() {
         });
       }
 
-      test('is called as often as the one of a fixed position', () async {
+      // A split position always notifies: its callback isn't compared first.
+      var expectedCalls = json == null ? 7 : 4;
+      test('is called $expectedCalls times on each frame', () async {
         var calls = 0;
         var delegate = _callback((progress) {
           calls++;
           return _onCurve(progress.clamp(0, 1));
         });
-        for (var player in [
-          _Player(json, delegate),
-          _Player(_fixedPosition, delegate),
+        for (var (player, expected) in [
+          (_Player(json, delegate), expectedCalls),
+          (_Player(_fixedPosition, delegate), 7),
         ]) {
           await player.pixelsAt(10);
           calls = 0;
           await player.pixelsAt(11);
-          expect(calls, 4);
+          expect(calls, expected);
         }
       });
     });
