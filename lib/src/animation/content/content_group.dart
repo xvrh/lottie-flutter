@@ -179,7 +179,7 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
         hasTwoOrMoreDrawableContent() &&
         layerAlpha != 255;
     if (isRenderingWithOffScreen) {
-      var offScreenRect = getBounds(_matrix, applyParents: true);
+      var offScreenRect = getBounds(parentMatrix, applyParents: true);
       _offScreenPaint.setAlpha(layerAlpha);
       canvas.saveLayer(offScreenRect, _offScreenPaint);
     }

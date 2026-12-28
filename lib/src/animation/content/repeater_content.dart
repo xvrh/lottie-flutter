@@ -129,7 +129,20 @@ class RepeaterContent
 
   @override
   Rect getBounds(Matrix4 parentMatrix, {required bool applyParents}) {
-    return _contentGroup!.getBounds(parentMatrix, applyParents: applyParents);
+    var bounds = Rect.zero;
+    var offset = _offset.value;
+    for (var i = _copies.value.toInt() - 1; i >= 0; i--) {
+      _matrix.set(parentMatrix);
+      _matrix.preConcat(_transform.getMatrixForRepeater(i + offset));
+      if (!_matrix.storage.every((value) => value.isFinite)) {
+        // Such a copy isn't drawn, e.g. half a power of a negative scale.
+        continue;
+      }
+      bounds = bounds.expandToInclude(
+        _contentGroup!.getBounds(_matrix, applyParents: applyParents),
+      );
+    }
+    return bounds;
   }
 
   void _invalidate() {
