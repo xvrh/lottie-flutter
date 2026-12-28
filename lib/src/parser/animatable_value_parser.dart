@@ -4,7 +4,6 @@ import '../model/animatable/animatable_double_value.dart';
 import '../model/animatable/animatable_gradient_color_value.dart';
 import '../model/animatable/animatable_integer_value.dart';
 import '../model/animatable/animatable_point_value.dart';
-import '../model/animatable/animatable_scale_value.dart';
 import '../model/animatable/animatable_shape_value.dart';
 import '../model/animatable/animatable_text_frame.dart';
 import 'color_parser.dart';
@@ -15,7 +14,6 @@ import 'integer_parser.dart';
 import 'keyframes_parser.dart';
 import 'moshi/json_reader.dart';
 import 'offset_parser.dart';
-import 'scale_xy_parser.dart';
 import 'shape_data_parser.dart';
 import 'value_parser.dart';
 
@@ -49,14 +47,6 @@ class AnimatableValueParser {
       multiDimensional: true,
     );
     return AnimatablePointValue.fromKeyframes(keyframes, loop: loop);
-  }
-
-  static AnimatableScaleValue parseScale(
-    JsonReader reader,
-    LottieComposition composition,
-  ) {
-    var (:keyframes, :loop) = parse(reader, composition, scaleXYParser);
-    return AnimatableScaleValue.fromKeyframes(keyframes, loop: loop);
   }
 
   static AnimatableShapeValue parseShapeData(

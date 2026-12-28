@@ -27,6 +27,25 @@ class KeyframesParser {
     ValueParser<T> valueParser, {
     bool multiDimensional = false,
   }) {
+    return parseOptional(
+          reader,
+          composition,
+          valueParser,
+          multiDimensional: multiDimensional,
+        ) ??
+        (throw JsonDataException(
+          'Expected a property with a value (k) at path ${reader.getPath()}',
+        ));
+  }
+
+  /// Like [parse], but returns null for a property without a value: its `k` is
+  /// null, empty or missing.
+  static ParsedKeyframes<T>? parseOptional<T>(
+    JsonReader reader,
+    LottieComposition composition,
+    ValueParser<T> valueParser, {
+    bool multiDimensional = false,
+  }) {
     var keyframes = <Keyframe<T>>[];
     String? slotId;
     String? expression;
@@ -68,6 +87,8 @@ class KeyframesParser {
               }
             }
             reader.endArray();
+          } else if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
           } else {
             keyframes.add(
               KeyframeParser.parse(
@@ -95,12 +116,15 @@ class KeyframesParser {
 
     var slot = slotReader(composition, slotId);
     if (slot != null) {
-      return parse(
+      return parseOptional(
         slot,
         composition,
         valueParser,
         multiDimensional: multiDimensional,
       );
+    }
+    if (keyframes.isEmpty) {
+      return null;
     }
 
     setEndFrames(keyframes);

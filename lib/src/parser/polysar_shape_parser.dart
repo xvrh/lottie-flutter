@@ -54,7 +54,7 @@ class PolystarShapeParser {
           position = AnimatablePathValueParser.parseSplitPath(
             reader,
             composition,
-          );
+          )!;
         case 4:
           rotation = AnimatableValueParser.parseFloat(reader, composition);
         case 5:

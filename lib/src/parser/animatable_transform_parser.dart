@@ -11,12 +11,17 @@ import '../model/animatable/animatable_scale_value.dart';
 import '../model/animatable/animatable_split_dimension_path_value.dart';
 import '../model/animatable/animatable_transform.dart';
 import '../model/animatable/animatable_value.dart';
+import '../model/keyframe_loop.dart';
 import '../value/keyframe.dart';
 import '../value/scale_xyz.dart';
 import 'animatable_path_value_parser.dart';
-import 'animatable_value_parser.dart';
+import 'float_parser.dart';
+import 'integer_parser.dart';
+import 'keyframes_parser.dart';
 import 'moshi/json_reader.dart';
+import 'scale_xy_parser.dart';
 import 'slots_parser.dart';
+import 'value_parser.dart';
 
 class AnimatableTransformParser {
   AnimatableTransformParser._();
@@ -60,6 +65,10 @@ class AnimatableTransformParser {
     }
     while (reader.hasNext()) {
       var name = reader.selectName(_names);
+      if (reader.peek() == Token.nullToken) {
+        reader.skipValue();
+        continue;
+      }
       switch (name) {
         case 0:
           anchorPoint = AnimatablePathValueParser.parseProperty(
@@ -72,7 +81,12 @@ class AnimatableTransformParser {
             composition,
           );
         case 2:
-          scale = AnimatableValueParser.parseScale(reader, composition);
+          scale = _parseProperty(
+            reader,
+            composition,
+            scaleXYParser,
+            AnimatableScaleValue.fromKeyframes,
+          );
         case 3:
         case 4:
           // Both "rz" (3D Z rotation) and "r" (2D rotation) feed the Z rotation.
@@ -84,7 +98,11 @@ class AnimatableTransformParser {
           //           ]
           //         },
           // which doesn't parse to a real keyframe.
-          rotation = AnimatableValueParser.parseFloat(reader, composition);
+          var value = _parseFloat(reader, composition);
+          if (value == null) {
+            continue;
+          }
+          rotation = value;
           if (rotation.keyframes.isEmpty) {
             rotation.keyframes.add(
               Keyframe(
@@ -105,19 +123,24 @@ class AnimatableTransformParser {
             );
           }
         case 5:
-          opacity = AnimatableValueParser.parseInteger(reader, composition);
+          opacity = _parseProperty(
+            reader,
+            composition,
+            integerParser,
+            AnimatableIntegerValue.fromKeyframes,
+          );
         case 6:
-          startOpacity = AnimatableValueParser.parseFloat(reader, composition);
+          startOpacity = _parseFloat(reader, composition);
         case 7:
-          endOpacity = AnimatableValueParser.parseFloat(reader, composition);
+          endOpacity = _parseFloat(reader, composition);
         case 8:
-          skew = AnimatableValueParser.parseFloat(reader, composition);
+          skew = _parseFloat(reader, composition);
         case 9:
-          skewAngle = AnimatableValueParser.parseFloat(reader, composition);
+          skewAngle = _parseFloat(reader, composition);
         case 10:
-          rotationX = AnimatableValueParser.parseFloat(reader, composition);
+          rotationX = _parseFloat(reader, composition);
         case 11:
-          rotationY = AnimatableValueParser.parseFloat(reader, composition);
+          rotationY = _parseFloat(reader, composition);
         case 12:
           orientation = _parseOrientation(reader, composition);
         default:
@@ -173,6 +196,33 @@ class AnimatableTransformParser {
     );
   }
 
+  static AnimatableDoubleValue? _parseFloat(
+    JsonReader reader,
+    LottieComposition composition,
+  ) {
+    return _parseProperty(
+      reader,
+      composition,
+      floatParser,
+      AnimatableDoubleValue.fromKeyframes,
+    );
+  }
+
+  /// Returns null for a property without a value, as if it wasn't in the file.
+  static A? _parseProperty<T, A>(
+    JsonReader reader,
+    LottieComposition composition,
+    ValueParser<T> valueParser,
+    A Function(List<Keyframe<T>> keyframes, {KeyframeLoop? loop}) create,
+  ) {
+    var parsed = KeyframesParser.parseOptional(
+      reader,
+      composition,
+      valueParser,
+    );
+    return parsed == null ? null : create(parsed.keyframes, loop: parsed.loop);
+  }
+
   /// Parses the orientation of a 3D layer. A value that can't be read is ignored:
   /// it must not prevent the animation from loading.
   static AnimatableOrientationValue? _parseOrientation(
@@ -182,14 +232,18 @@ class AnimatableTransformParser {
     // Read from a copy, as an error leaves the reader in the middle of the value.
     var json = SlotsParser.copyValue(reader);
     try {
-      var (:keyframes, :loop) = AnimatableValueParser.parse(
+      var orientation = _parseProperty(
         JsonReader.fromBytes(json),
         composition,
         _orientationParser,
+        AnimatableOrientationValue.fromKeyframes,
       );
-      if (keyframes.isNotEmpty &&
-          keyframes.every((k) => k.startValue != null && k.endValue != null)) {
-        return AnimatableOrientationValue.fromKeyframes(keyframes, loop: loop);
+      if (orientation != null &&
+          orientation.keyframes.isNotEmpty &&
+          orientation.keyframes.every(
+            (k) => k.startValue != null && k.endValue != null,
+          )) {
+        return orientation;
       }
     } catch (e) {
       composition.addWarning('Invalid orientation: $e');
