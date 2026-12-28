@@ -289,7 +289,11 @@ class LayerParser {
           }
           blendMode = blendModes[blendModeIndex];
         case 25:
-          isMatte = reader.nextInt() == 1;
+          if (reader.peek() == Token.number) {
+            isMatte = reader.nextInt() == 1;
+          } else {
+            reader.skipValue();
+          }
         default:
           reader.skipName();
           reader.skipValue();
