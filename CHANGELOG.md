@@ -24,6 +24,7 @@
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
+- Explain why an animation fails to load when its content is empty, its version (`v`) is not like `5.5.7`, its frame rate (`fr`) is missing or not above 0, or its start (`ip`) and end (`op`) frames are missing. The last two were only checked in debug mode: in release mode, `errorBuilder` was not called
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
