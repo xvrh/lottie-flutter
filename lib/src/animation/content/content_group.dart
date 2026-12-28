@@ -286,11 +286,13 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
         _transformAnimation ??
         AnimatableTransform(opacity: AnimatableIntegerValue())
             .createAnimation();
-    if (animation.applyValueCallback(property, callback) &&
+    if (animation.applyValueCallback(_layer, property, callback) &&
         _transformAnimation == null) {
       _transformAnimation = animation;
-      _layer.addAnimation(animation.opacity);
-      animation.opacity!.addUpdateListener(onValueChanged);
+      var opacity = animation.opacity!
+        ..setProgress(_layer.progress)
+        ..addUpdateListener(onValueChanged);
+      _layer.addAnimation(opacity);
     }
   }
 }
