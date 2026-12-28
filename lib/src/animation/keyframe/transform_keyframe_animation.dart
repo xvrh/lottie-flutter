@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:vector_math/vector_math_64.dart';
 
+import '../../composition.dart';
 import '../../lottie_property.dart';
 import '../../model/animatable/animatable_split_dimension_path_value.dart';
 import '../../model/animatable/animatable_transform.dart';
@@ -70,6 +71,10 @@ class TransformKeyframeAnimation {
   /// Progress equivalent of a single frame, used to derive the auto-orient angle.
   final double _autoOrientDelta;
 
+  /// [_autoOrientDelta] for the positions given by a callback: always a frame,
+  /// as the smaller delta is below the precision of a Flutter [Curve].
+  late double _callbackAutoOrientDelta;
+
   static double _autoOrientDeltaFor(AnimatableTransform transform) {
     var position = transform.position;
     if (!transform.isAutoOrient ||
@@ -79,8 +84,11 @@ class TransformKeyframeAnimation {
         position is AnimatableSplitDimensionPathValue) {
       return 0.0001;
     }
-    var durationFrames =
-        position.keyframes.firstOrNull?.composition?.durationFrames ?? 0;
+    return _frameProgress(position.keyframes.firstOrNull?.composition);
+  }
+
+  static double _frameProgress(LottieComposition? composition) {
+    var durationFrames = composition?.durationFrames ?? 0;
     return durationFrames > 0 ? 1 / durationFrames : 0.0001;
   }
 
@@ -147,15 +155,18 @@ class TransformKeyframeAnimation {
         var currentProgress = position.progress;
         var currentPosition = position.value;
         var repetition = position.loopRepetition;
+        var delta = position.valueCallback?.isUserCallback ?? false
+            ? _callbackAutoOrientDelta
+            : _autoOrientDelta;
         // A centered difference over one frame. setProgress clamps to the keyframes range,
         // so this degrades to a one-sided difference on the first and last frame. A
         // looping position jumps back between two repetitions: the difference then stays
         // on the side of the current one.
-        position.setProgress(currentProgress - _autoOrientDelta);
+        position.setProgress(currentProgress - delta);
         var previousPosition = position.loopRepetition == repetition
             ? position.value
             : currentPosition;
-        position.setProgress(currentProgress + _autoOrientDelta);
+        position.setProgress(currentProgress + delta);
         var nextPosition = position.loopRepetition == repetition
             ? position.value
             : currentPosition;
@@ -370,6 +381,7 @@ class TransformKeyframeAnimation {
     } else if (property == LottieProperty.transformPosition) {
       _position ??= newPoint();
       _position!.setValueCallback(callback as LottieValueCallback<Offset>?);
+      _callbackAutoOrientDelta = _frameProgress(layer.layerModel.composition);
     } else if (property == LottieProperty.transformScale) {
       _scale ??= newScale();
       _scale!.setValueCallback(callback as LottieValueCallback<Offset>?);
