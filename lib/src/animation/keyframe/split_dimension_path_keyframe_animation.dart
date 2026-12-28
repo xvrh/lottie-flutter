@@ -28,7 +28,18 @@ class SplitDimensionPathKeyframeAnimation
 
   @override
   Offset get value {
-    return _point;
+    // x and y have their own keyframes: like ValueCallbackKeyframeAnimation,
+    // the callback is given the current value and the overall progress.
+    return valueCallback?.getValueInternal(
+          0.0,
+          0.0,
+          _point,
+          _point,
+          progress,
+          progress,
+          progress,
+        ) ??
+        _point;
   }
 
   @override
