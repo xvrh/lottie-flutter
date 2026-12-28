@@ -21,7 +21,7 @@ class MergePaths implements ContentModel {
       );
       return null;
     }
-    return MergePathsContent(this);
+    return MergePathsContent(drawable, this);
   }
 
   @override

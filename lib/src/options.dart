@@ -1,9 +1,8 @@
 class LottieOptions {
   /// Enable merge path support.
   ///
-  /// Merge paths currently don't work if the the operand shape is entirely contained within the
-  /// first shape. If you need to cut out one shape from another shape, use an even-odd fill type
-  /// instead of using merge paths.
+  /// Combining the shapes takes some time at each frame. When this is disabled, the merge paths
+  /// are ignored and the shapes are drawn as they are.
   final bool enableMergePaths;
 
   /// Enable layer-level opacity.

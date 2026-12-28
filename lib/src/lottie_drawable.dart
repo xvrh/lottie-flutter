@@ -22,28 +22,52 @@ class LottieDrawable {
   final FrameRate? frameRate;
   LottieDelegates? _delegates;
   bool _isDirty = true;
-  bool enableMergePaths = false;
   FilterQuality? filterQuality;
 
   /// Gives a suggestion whether to paint with anti-aliasing, or not. Default is true.
   bool antiAliasingSuggested = true;
 
-  LottieDrawable(this.composition, {LottieDelegates? delegates, this.frameRate})
-    : size = Size(
-        composition.bounds.width.toDouble(),
-        composition.bounds.height.toDouble(),
-      ) {
-    _compositionLayer = CompositionLayer(
-      this,
-      LayerParser.parse(composition),
-      composition.layers,
-      composition,
-    );
+  LottieDrawable(
+    this.composition, {
+    LottieDelegates? delegates,
+    this.frameRate,
+    this._enableMergePaths = false,
+  }) : size = Size(
+         composition.bounds.width.toDouble(),
+         composition.bounds.height.toDouble(),
+       ) {
+    _compositionLayer = _createCompositionLayer();
     // The value delegates are resolved on the composition layer.
     this.delegates = delegates;
   }
 
   CompositionLayer get compositionLayer => _compositionLayer;
+
+  CompositionLayer _createCompositionLayer() => CompositionLayer(
+    this,
+    LayerParser.parse(composition),
+    composition.layers,
+    composition,
+  );
+
+  /// Whether the merge paths are applied. Otherwise, they are ignored.
+  ///
+  /// The layers are created again when this changes: prefer the parameter of the
+  /// constructor for the initial value.
+  bool get enableMergePaths => _enableMergePaths;
+  bool _enableMergePaths;
+  set enableMergePaths(bool value) {
+    if (_enableMergePaths == value) return;
+    _enableMergePaths = value;
+
+    _compositionLayer = _createCompositionLayer();
+    _valueDelegates = [];
+    _updateValueDelegates(_delegates?.values);
+    _progressAliases.clear();
+    if (_progress case var progress?) {
+      _compositionLayer.setProgress(progress);
+    }
+  }
 
   /// Sets whether to apply opacity to the each layer instead of shape.
   ///
@@ -85,8 +109,10 @@ class LottieDrawable {
           _delegates == null) {
         // Nothing but the composition decides what this drawable reports:
         // keep it for the animations that wait for the next change.
-        FrameChanges.of(composition)
-            .observe(previousProgress, roundedProgress, changed: _isDirty);
+        FrameChanges.of(
+          composition,
+          enableMergePaths: enableMergePaths,
+        ).observe(previousProgress, roundedProgress, changed: _isDirty);
       }
       return _isDirty;
     } else {

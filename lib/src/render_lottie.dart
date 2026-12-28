@@ -32,10 +32,13 @@ class RenderLottie extends RenderBox {
          'Use a specific frame rate. e.g. FrameRate(60)',
        ),
        _drawable = composition != null
-           ? (LottieDrawable(composition, frameRate: frameRate)
+           ? (LottieDrawable(
+                 composition,
+                 frameRate: frameRate,
+                 enableMergePaths: enableMergePaths ?? false,
+               )
                ..setProgress(progress)
                ..delegates = delegates
-               ..enableMergePaths = enableMergePaths ?? false
                ..isApplyingOpacityToLayersEnabled =
                    enableApplyingOpacityToLayers ?? false
                ..filterQuality = filterQuality)
@@ -74,6 +77,7 @@ class RenderLottie extends RenderBox {
         drawable = _drawable = LottieDrawable(
           composition,
           frameRate: frameRate,
+          enableMergePaths: enableMergePaths,
         );
         needsLayout = true;
         needsPaint = true;

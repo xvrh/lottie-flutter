@@ -97,6 +97,8 @@ class RepeaterContent
     _contentGroup!.setContents(contentsBefore, contentsAfter);
   }
 
+  List<PathContent> getPathList() => _contentGroup!.getPathList();
+
   @override
   Path getPath() {
     var contentPath = _contentGroup!.getPath();

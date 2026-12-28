@@ -28,7 +28,7 @@ import 'key_path_element.dart';
 ///        new KeyPath("**", "Fill");
 ///
 ///
-/// NOTE: Content that are part of merge paths or repeaters cannot currently be resolved with
+/// NOTE: Content that are part of repeaters cannot currently be resolved with
 /// a {@link KeyPath}. This may be fixed in the future.
 class KeyPath {
   /// A key is null for an element without a name, which only a wildcard matches.

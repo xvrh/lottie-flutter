@@ -22,6 +22,7 @@ import '../keyframe/value_callback_keyframe_animation.dart';
 import 'content.dart';
 import 'drawing_content.dart';
 import 'key_path_element_content.dart';
+import 'merge_paths_content.dart';
 import 'path_content.dart';
 import 'trim_path_content.dart';
 
@@ -205,8 +206,10 @@ abstract class BaseStrokeContent
     );
 
     var currentLength = 0.0;
-    for (var j = pathGroup.paths.length - 1; j >= 0; j--) {
-      _trimPathPath.set(pathGroup.paths[j].getPath());
+    for (var path in pathGroup.paths.reversed.expand(
+      MergePathsContent.contoursOf,
+    )) {
+      _trimPathPath.set(path);
       var pathMetrics = _trimPathPath.computeMetrics().toList();
       var length = pathMetrics.isNotEmpty ? pathMetrics.first.length : 0;
       if (endLength > totalLength &&

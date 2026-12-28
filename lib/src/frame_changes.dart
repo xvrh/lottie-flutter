@@ -7,7 +7,8 @@ import 'frame_rate.dart';
 ///
 /// The frames are the ones drawn with [FrameRate.composition]: frame `i` is on
 /// screen while the progress is in `[i / frameCount, (i + 1) / frameCount)`.
-/// There is one record per composition, filled as a by-product of playing it:
+/// There is one record per composition, and another one when the merge paths are
+/// enabled, filled as a by-product of playing it:
 /// `LottieDrawable.setProgress` reports whether the frame it moves to is
 /// rendered differently from the one it leaves (the flag `RenderLottie`
 /// repaints on, which accounts for everything that goes through `setProgress`:
@@ -16,10 +17,14 @@ import 'frame_rate.dart';
 /// observed yet counts as a change.
 class FrameChanges {
   static final _byComposition = Expando<FrameChanges>();
+  static final _withMergePaths = Expando<FrameChanges>();
 
   /// The record of [composition].
-  static FrameChanges of(LottieComposition composition) =>
-      _byComposition[composition] ??= FrameChanges._(composition);
+  static FrameChanges of(
+    LottieComposition composition, {
+    bool enableMergePaths = false,
+  }) => (enableMergePaths ? _withMergePaths : _byComposition)[composition] ??=
+      FrameChanges._(composition);
 
   /// Compositions longer than this (28 minutes at 60 fps) are recorded up to
   /// this frame only; the frames after it count as changing.
