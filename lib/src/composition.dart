@@ -47,6 +47,12 @@ class CompositionParameters {
 
 class LottieComposition {
   static LottieComposition parseJsonBytes(List<int> bytes) {
+    if (bytes.length < 2) {
+      throw JsonDataException(
+        'Expected an animation but the content is empty or too short '
+        '(length: ${bytes.length})',
+      );
+    }
     var composition = _parse(bytes);
     var parameters = composition._parameters;
     if (parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) {
@@ -94,7 +100,7 @@ class LottieComposition {
     LottieImageProviderFactory? imageProviderFactory,
     ArchiveFile? Function(List<ArchiveFile>)? filePicker,
   }) async {
-    if (bytes[0] == 0x50 && bytes[1] == 0x4B) {
+    if (bytes case [0x50, 0x4B, ...]) {
       var archive = ZipDecoder().decodeBytes(bytes);
 
       ArchiveFile? jsonFile;
@@ -168,7 +174,7 @@ class LottieComposition {
   }
 
   static Future<LottieComposition?> decodeGZip(List<int> bytes) async {
-    if (bytes[0] == 31 && bytes[1] == 139) {
+    if (bytes case [31, 139, ...]) {
       var decodedBytes = GZipDecoder().decodeBytes(bytes);
       return LottieComposition.parseJsonBytes(decodedBytes);
     }

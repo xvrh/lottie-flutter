@@ -12,19 +12,22 @@
 - Fix a dotLottie 2.0 file failing to load without a custom decoder when a theme or a state machine comes before the animation in the archive
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
-- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer
+- Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
+- Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different.
 - Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different
 - Release the easing curves with the animations that use them: they stayed in memory until the app was closed
 - Fix text wrapped in a text box losing the last characters of its lines, which also moved centered and right-aligned lines. A wrapped paragraph now keeps its leading spaces, like lottie-web
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes
 - Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
+- Fix the opacity of a solid layer being applied twice, e.g. 50% was drawn as 25%: a translucent solid is now more visible, like in lottie-web
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised
 - Fix a crash when the key path of a `ValueDelegate` has a wildcard, e.g. `['**']`, and a shape of the animation has no name. Wildcards now also match the groups without a name, like lottie-android
 - Fix a crash when `ValueDelegate.transformSkew` targets a layer or a group that has no skew
+- Fix the skew of a layer or a group leaning along the wrong axis: it is now drawn like lottie-android and lottie-web. This also applies to `ValueDelegate.transformSkew` and `ValueDelegate.transformSkewAngle`, so a value tuned by eye needs to be checked
 - Fix a `ValueDelegate` with a `relative` value moving at a constant speed instead of with the easing of the animation, e.g. for a rotation, a scale or an opacity. The callbacks received the wrong `linearKeyframeProgress` and `interpolatedKeyframeProgress`, swapped for most properties. If a callback uses them, check it: `linearKeyframeProgress` has no easing, `interpolatedKeyframeProgress` has the easing of the animation and can go out of the 0-1 range when it overshoots
-- Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different. As in a group with a default transform, a callback for a position, a scale, a rotation, an anchor point or a skew always receives a progress of 0 there, e.g. a scale that grows from 0 hides the group
+- Explain why an animation fails to load when its content is empty, its version (`v`) is not like `5.5.7`, its frame rate (`fr`) is missing or not above 0, or its start (`ip`) and end (`op`) frames are missing. The last two were only checked in debug mode: in release mode, `errorBuilder` was not called
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
