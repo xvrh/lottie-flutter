@@ -48,6 +48,10 @@ class CompositionLayer extends BaseLayer {
       var lm = layerModels[i];
       var layer = BaseLayer.forModel(lm, lottieDrawable, composition);
       if (layer == null) {
+        if (lm.isMatte) {
+          // The matte can't be drawn: the layer that uses it has none.
+          mattedLayer = null;
+        }
         continue;
       }
       layerMap[layer.layerModel.id] = layer;
