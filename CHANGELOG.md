@@ -24,6 +24,8 @@
 - Fix text wrapped in a text box losing the last characters of its lines, which also moved centered and right-aligned lines. A wrapped paragraph now keeps its leading spaces, like lottie-web
 - Fix an animated gradient showing the wrong colors, often the same ones for the whole animation, when the number of its stops changes between two keyframes
 - Fix a text with a mask, a matte or a blend mode being cut off, or not drawn at all, when the animation is larger than its composition
+- Fix `LottieOptions.enableApplyingOpacityToLayers` drawing a translucent group at the wrong place, or not at all, when it has two or more shapes: its transform was applied twice
+- Fix strokes and repeaters being cut off in a layer with a mask, a matte, a blend mode or an effect, and in a translucent group with `enableApplyingOpacityToLayers`: strokes that are scaled up lost their edges, sharp corners lost their tip, and only the first copy of a repeater was sure to be drawn
 - Fix the opacity of a solid layer being applied twice, e.g. 50% was drawn as 25%: a translucent solid is now more visible, like in lottie-web
 - Fix the opacity of a text layer being applied twice, e.g. 50% was drawn as 25%: a translucent text is now more visible, like in lottie-web
 - Fix blurs being about twice too strong, and drop shadows about three times too soft: they now have the strength of lottie-android, close to lottie-web. This also applies to `ValueDelegate.blurRadius` and `ValueDelegate.dropShadow`, so a value tuned by eye may need to be raised

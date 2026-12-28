@@ -35,6 +35,9 @@ abstract class BaseStrokeContent
   final List<double> _dashPatternValues;
   final Paint paint = Paint()..style = PaintingStyle.stroke;
 
+  /// How far a corner can go from the path, in halves of the stroke width.
+  final double _joinReach;
+
   final BaseKeyframeAnimation<Object, double> _widthAnimation;
   final BaseKeyframeAnimation<Object, int> _opacityAnimation;
   final List<BaseKeyframeAnimation<Object, double>> _dashPatternAnimations;
@@ -57,7 +60,8 @@ abstract class BaseStrokeContent
        _dashPatternAnimations = dashPattern
            .map((d) => d.createAnimation())
            .toList(),
-       _dashPatternValues = List.filled(dashPattern.length, 0.0) {
+       _dashPatternValues = List.filled(dashPattern.length, 0.0),
+       _joinReach = join == StrokeJoin.miter ? max(1, miterLimit) : 1 {
     paint
       ..strokeCap = cap
       ..strokeJoin = join
@@ -272,8 +276,17 @@ abstract class BaseStrokeContent
     }
     var bounds = _path.getBounds();
 
-    var width = _widthAnimation.value;
-    bounds = bounds.inflate(width / 2.0);
+    var reach = _widthAnimation.value / 2.0 * _joinReach;
+    // The matrix also transforms the width of the stroke, see [draw].
+    var matrix = parentMatrix.storage;
+    var reachX = reach * Offset(matrix[0], matrix[4]).distance;
+    var reachY = reach * Offset(matrix[1], matrix[5]).distance;
+    bounds = Rect.fromLTRB(
+      bounds.left - reachX,
+      bounds.top - reachY,
+      bounds.right + reachX,
+      bounds.bottom + reachY,
+    );
     // Add padding to account for rounding errors.
     bounds = bounds.inflate(1);
     L.endSection('StrokeContent#getBounds');
