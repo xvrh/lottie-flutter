@@ -17,6 +17,12 @@ class LottieValueCallback<T> {
 
   T Function(LottieFrameInfo<T>)? callback;
 
+  /// Whether [callback] adds a `relative` value to the original animation.
+  bool isRelative = false;
+
+  /// Whether the values come from a [callback] of the user.
+  bool get isUserCallback => callback != null && !isRelative;
+
   /// Override this if you haven't set a static value in the constructor or with setValue.
   ///
   /// Return null to resort to the default value.
