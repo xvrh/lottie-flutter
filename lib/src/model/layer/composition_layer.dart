@@ -19,6 +19,10 @@ import 'shape_layer.dart';
 class CompositionLayer extends BaseLayer {
   BaseKeyframeAnimation<double, double>? _timeRemapping;
   final List<BaseLayer> _layers = <BaseLayer>[];
+
+  /// The mattes of the unsupported layers: they are not drawn, but can be the
+  /// parent of another layer.
+  final Set<BaseLayer> _unusedMattes = {};
   final Paint _layerPaint = Paint();
 
   /// The rectangle of the canvas that the layers were last clipped to.
@@ -44,13 +48,21 @@ class CompositionLayer extends BaseLayer {
     var layerMap = <int, BaseLayer>{};
 
     BaseLayer? mattedLayer;
+    var unusedMatteCount = 0;
     for (var i = layerModels.length - 1; i >= 0; i--) {
       var lm = layerModels[i];
       var layer = BaseLayer.forModel(lm, lottieDrawable, composition);
       if (layer == null) {
         if (lm.isMatte) {
-          // The matte can't be drawn: the layer that uses it has none.
-          mattedLayer = null;
+          if (mattedLayer != null) {
+            // The matte can't be drawn: the layer that uses it has none.
+            mattedLayer = null;
+          } else if (unusedMatteCount > 0) {
+            unusedMatteCount--;
+          }
+        }
+        if (lm.matteType != MatteType.none) {
+          unusedMatteCount++;
         }
         continue;
       }
@@ -58,6 +70,12 @@ class CompositionLayer extends BaseLayer {
       if (mattedLayer != null) {
         mattedLayer.setMatteLayer(layer);
         mattedLayer = null;
+      } else if (unusedMatteCount > 0 && lm.isMatte) {
+        _layers.insert(0, layer);
+        _unusedMattes.add(layer);
+        if (lm.matteType == MatteType.none) {
+          unusedMatteCount--;
+        }
       } else {
         _layers.insert(0, layer);
         switch (lm.matteType) {
@@ -123,6 +141,9 @@ class CompositionLayer extends BaseLayer {
       }
 
       var layer = _layers[i];
+      if (_unusedMattes.contains(layer)) {
+        continue;
+      }
       layer.draw(canvas, parentMatrix, parentAlpha: childAlpha);
     }
     canvas.restore();

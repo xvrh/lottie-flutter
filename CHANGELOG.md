@@ -15,6 +15,7 @@
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
 - Fix an animation failing to load, or crashing when it is drawn, when a repeater has no transform (`tr`) or a `null` one, or when its transform has no start or end opacity (`so`, `eo`). A missing transform doesn't move the copies, and a missing opacity is 100%
 - Fix an unrelated layer being used as a track matte, and disappearing, when it is above a matte that is an unsupported layer, e.g. a video. That matte is now ignored: the layer that uses it is drawn without a matte
+- Fix the track matte of an unsupported layer, e.g. a video, being drawn as a normal layer
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
 - Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different
