@@ -174,6 +174,16 @@ void main() {
         await _expectMerged([_group(merged), _fill], ring);
       });
 
+      test('${_modes[mode]}, when they are in a group', () async {
+        var shapes = _group([_rect(_a), _rect(_inner)]);
+        for (var group in [
+          shapes,
+          _group([shapes]),
+        ]) {
+          await _expectMerged([group, _mergePaths(mode), _fill], ring);
+        }
+      });
+
       test('${_modes[mode]}, repeated', () async {
         await _expectMerged([...merged, _repeater, _fill], ring);
       });
@@ -440,6 +450,34 @@ void main() {
         for (var y = 0; y < 20; y++) {
           expect(sum(drawn.sublist(y * 100, (y + 1) * 100)), 0);
         }
+      }
+    });
+
+    group('individually,', () {
+      var merged = [_rect(_a), _rect(_b), _mergePaths(_merge)];
+      for (var (name, shapes) in [
+        ('outside of the group', [_group(merged)]),
+        (
+          'outside of nested groups',
+          [
+            _group([_group(merged)]),
+          ],
+        ),
+        ('when it is repeated', [...merged, _repeater]),
+        (
+          'when it is repeated in a group',
+          [
+            _group([...merged, _repeater]),
+          ],
+        ),
+      ]) {
+        test(name, () async {
+          await _expectMerged([
+            ...shapes,
+            _trim(start: 50, end: 100, individually: true),
+            _stroke,
+          ], (p) => _b.inflate(5).contains(p) && !_b.deflate(5).contains(p));
+        });
       }
     });
 

@@ -76,9 +76,12 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
     return path;
   }
 
-  static bool _hasMergePaths(PathContent content) =>
-      content is MergePathsContent ||
-      content is ContentGroup && content.getPathList().any(_hasMergePaths);
+  static bool _hasMergePaths(PathContent content) => switch (content) {
+    MergePathsContent() => true,
+    ContentGroup() => content.getPathList().any(_hasMergePaths),
+    RepeaterContent() => content.getPathList().any(_hasMergePaths),
+    _ => false,
+  };
 
   static Iterable<PathContent> _flatten(PathContent content) =>
       content is ContentGroup
