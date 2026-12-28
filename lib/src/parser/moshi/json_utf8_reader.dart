@@ -75,6 +75,9 @@ class JsonUtf8Reader extends JsonReader {
   }
 
   @override
+  bool get isExhausted => buffer.isExhausted;
+
+  @override
   void beginArray() {
     var p = _peeked;
     if (p == peekedNone) {
@@ -897,11 +900,11 @@ class JsonUtf8Reader extends JsonReader {
 
       buffer.skip(p - 1);
       if (c == $slash) {
+        _checkLenient();
         if (!buffer.request(2)) {
           return c;
         }
 
-        _checkLenient();
         var peek = buffer.getByte(1);
         switch (peek) {
           case $asterisk:
@@ -984,12 +987,12 @@ class JsonUtf8Reader extends JsonReader {
     var escaped = buffer.readByte();
     switch (escaped) {
       case $u:
-        if (!buffer.request(4)) {
-          throw Exception('Unterminated escape sequence at path ${getPath()}');
-        }
         // Equivalent to Integer.parseInt(stringPool.get(buffer, pos, 4), 16);
         var result = 0;
         for (var i = 0, end = i + 4; i < end; i++) {
+          if (!buffer.request(i + 1)) {
+            throw syntaxError('Unterminated escape sequence');
+          }
           var c = buffer.getByte(i);
           result <<= 4;
           if (c >= $0 && c <= $9) {
@@ -999,7 +1002,7 @@ class JsonUtf8Reader extends JsonReader {
           } else if (c >= $A && c <= $F) {
             result += c - $A + 10;
           } else {
-            throw syntaxError('\\u${buffer.readUtf8(4)}');
+            throw syntaxError(r'Invalid escape sequence: \u');
           }
         }
         buffer.skip(4);

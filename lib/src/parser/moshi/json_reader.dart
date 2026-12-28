@@ -168,6 +168,9 @@ abstract class JsonReader {
   /// True to throw a {@link JsonDataException} on any attempt to call {@link #skipValue()}.
   bool failOnUnknown = false;
 
+  /// Whether a read needed more bytes than the source has.
+  bool get isExhausted;
+
   /// Returns a new instance that reads UTF-8 encoded JSON from {@code source}.
   static JsonReader fromBytes(List<int> source) {
     return JsonUtf8Reader(Buffer(source));
