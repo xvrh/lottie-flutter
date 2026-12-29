@@ -190,7 +190,7 @@ abstract class BaseStrokeContent
 
     // If the start-end is ~100, consider it to be the full path.
     if (animStartValue < 0.01 && animEndValue > 0.99) {
-      canvas.drawPath(_path, paint);
+      canvas.drawPath(_withDashPattern(_path), paint);
       L.endSection('StrokeContent#applyTrimPath');
       return;
     }

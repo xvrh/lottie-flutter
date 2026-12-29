@@ -46,6 +46,7 @@
 - Explain why an animation fails to load when its content is empty, its version (`v`) is not like `5.5.7`, its frame rate (`fr`) is missing or not above 0, or its start (`ip`) and end (`op`) frames are missing. The last two were only checked in debug mode: in release mode, `errorBuilder` was not called
 - Explain why an animation fails to load when its file is incomplete, e.g. after an interrupted download, or when an archive (`.zip`, `.lottie`) has no animation, instead of errors like `RangeError` or `Bad state: No element`
 - Fix `LottieOptions(enableMergePaths: true)` having no effect: the merge paths were still ignored. An app that already sets it now sees them applied, so its animations can look different. The shapes are also combined correctly when one is cut out of another that surrounds it, when there are three or more of them, and when some are hidden or have trim paths. A `ValueDelegate` still reaches them. The option is still off by default. Add an `enableMergePaths` parameter to the constructor of `LottieDrawable`
+- Fix the dashes of a stroke disappearing when its path has a trim path set to "Individually" and the trim reaches the full path: it was drawn as a solid line
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
