@@ -68,10 +68,12 @@ abstract class BaseKeyframeAnimation<K extends Object, A extends Object?> {
     // can change even when the keyframe values are equal.
     var ignoreConstantKeyframes =
         valueCallback == null && !_notifiesInConstantKeyframes;
-    if (_keyframesWrapper.isValueChanged(
+    var isValueChanged = _keyframesWrapper.isValueChanged(
       progress,
       ignoreConstantKeyframes: ignoreConstantKeyframes,
-    )) {
+    );
+    // A callback can give another value while the one of the file is fixed.
+    if (isValueChanged || (valueCallback?.isUserCallback ?? false)) {
       notifyListeners();
     }
   }

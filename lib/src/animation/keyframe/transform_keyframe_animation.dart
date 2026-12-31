@@ -355,7 +355,9 @@ class TransformKeyframeAnimation {
   ) {
     A addToLayer<A extends BaseKeyframeAnimation>(A animation) {
       layer.addAnimation(animation);
-      return animation..setProgress(layer.progress);
+      return animation
+        ..setProgress(layer.progress)
+        ..addUpdateListener(layer.invalidateSelf);
     }
 
     // With a PathKeyframe, like in a file, the progress can go beyond 0-1.

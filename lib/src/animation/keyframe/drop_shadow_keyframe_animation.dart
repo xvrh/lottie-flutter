@@ -110,6 +110,7 @@ class DropShadowKeyframeAnimation {
     T Function(DropShadow?) selector,
   ) {
     return LottieValueCallback<T>(null)
+      ..isRelative = !callback.isUserCallback
       ..callback = (info) {
         onValueChanged();
         var frameInfo = LottieFrameInfo<DropShadow>(
