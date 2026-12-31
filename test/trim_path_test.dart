@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -48,4 +49,48 @@ void main() {
     }
     recorder.endRecording().dispose();
   });
+
+  test(
+    'a dashed stroke stays dashed when its individual trim is complete',
+    () async {
+      for (var end in [50, 100]) {
+        var composition = await LottieComposition.fromBytes(
+          utf8.encode(_dashedLine(trimEnd: end)),
+        );
+        var recorder = PictureRecorder();
+        LottieDrawable(composition)
+          ..setProgress(0)
+          ..draw(Canvas(recorder), const Rect.fromLTWH(0, 0, 100, 100));
+        var picture = recorder.endRecording();
+        var image = await picture.toImage(100, 100);
+        var pixels = (await image.toByteData())!;
+        bool isDrawn(int x) => pixels.getUint8((50 * 100 + x) * 4 + 3) > 0;
+
+        expect(isDrawn(5), isTrue, reason: 'first dash, trimmed to $end%');
+        expect(isDrawn(15), isFalse, reason: 'first gap, trimmed to $end%');
+        expect(isDrawn(25), isTrue, reason: 'second dash, trimmed to $end%');
+        expect(isDrawn(35), isFalse, reason: 'second gap, trimmed to $end%');
+        picture.dispose();
+        image.dispose();
+      }
+    },
+  );
 }
+
+/// A horizontal line with dashes and gaps of 10px, trimmed individually.
+String _dashedLine({required int trimEnd}) =>
+    '''
+{"v": "5.7.0", "fr": 20, "ip": 0, "op": 20, "w": 100, "h": 100, "layers": [
+  {"ty": 4, "nm": "Layer", "ind": 1, "ip": 0, "op": 20, "st": 0, "ks": {},
+   "shapes": [
+     {"ty": "sh", "ks": {"a": 0, "k": {"c": false, "v": [[0, 50], [100, 50]],
+       "i": [[0, 0], [0, 0]], "o": [[0, 0], [0, 0]]}}},
+     {"ty": "tm", "m": 2, "s": {"a": 0, "k": 0}, "e": {"a": 0, "k": $trimEnd},
+       "o": {"a": 0, "k": 0}},
+     {"ty": "st", "c": {"a": 0, "k": [1, 0, 0, 1]}, "o": {"a": 0, "k": 100},
+       "w": {"a": 0, "k": 4}, "lc": 1, "lj": 1, "d": [
+         {"n": "d", "v": {"a": 0, "k": 10}},
+         {"n": "g", "v": {"a": 0, "k": 10}},
+         {"n": "o", "v": {"a": 0, "k": 0}}]}
+   ]}
+]}''';
