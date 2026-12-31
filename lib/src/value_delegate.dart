@@ -62,7 +62,13 @@ class ValueDelegate<T> {
       assert(callback == null);
       callback = relativeDoubleValueCallback(relative);
     }
-    return ValueDelegate<double>._(keyPath, property, value, callback);
+    return ValueDelegate<double>._(
+      keyPath,
+      property,
+      value,
+      callback,
+      relative != null,
+    );
   }
 
   static ValueDelegate<int> _int(
@@ -76,7 +82,13 @@ class ValueDelegate<T> {
       assert(callback == null);
       callback = relativeIntegerValueCallback(relative);
     }
-    return ValueDelegate<int>._(keyPath, property, value, callback);
+    return ValueDelegate<int>._(
+      keyPath,
+      property,
+      value,
+      callback,
+      relative != null,
+    );
   }
 
   static ValueDelegate<Color> color(

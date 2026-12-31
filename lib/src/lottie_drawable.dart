@@ -126,7 +126,11 @@ class LottieDrawable {
     if (_delegates != delegates) {
       _delegates = delegates;
       _updateValueDelegates(delegates?.values);
-      _delegatesHash = _computeValueDelegateHash(delegates);
+      var delegatesHash = _computeValueDelegateHash(delegates);
+      if (delegatesHash != _delegatesHash) {
+        _delegatesHash = delegatesHash;
+        _progressAliases.clear();
+      }
     }
   }
 

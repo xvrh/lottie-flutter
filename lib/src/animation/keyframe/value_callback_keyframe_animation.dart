@@ -17,7 +17,11 @@ class ValueCallbackKeyframeAnimation<K extends Object, A extends Object?>
 
   @override
   void setProgress(double progress) {
+    if (progress == this.progress) return;
     this.progress = progress;
+    if (valueCallback?.isUserCallback ?? false) {
+      notifyListeners();
+    }
   }
 
   /// If this doesn't return 1, then {@link #setProgress(float)} will always clamp the progress
