@@ -273,6 +273,10 @@ abstract class JsonReader {
   /// #failOnUnknown fail on unknown} values.
   void skipValue();
 
+  /// Skips the next value like [skipValue] and returns its bytes, which are not decoded. Returns
+  /// null if it is neither an array nor an object.
+  List<int>? nextSource();
+
   /// Returns a <a href="http://goessner.net/articles/JsonPath/">JsonPath</a> to
   /// the current location in the JSON value.
   String getPath() {

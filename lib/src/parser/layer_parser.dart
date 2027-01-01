@@ -9,6 +9,7 @@ import '../model/content/blur_effect.dart';
 import '../model/content/content_model.dart';
 import '../model/content/drop_shadow_effect.dart';
 import '../model/content/layer_blend.dart';
+import '../model/content/layer_fill.dart';
 import '../model/content/mask.dart';
 import '../model/layer/layer.dart';
 import '../utils/misc.dart';
@@ -19,6 +20,7 @@ import 'animatable_value_parser.dart';
 import 'blur_effect_parser.dart';
 import 'content_model_parser.dart';
 import 'drop_shadow_effect_parser.dart';
+import 'layer_fill_parser.dart';
 import 'mask_parser.dart';
 import 'moshi/json_reader.dart';
 
@@ -109,6 +111,8 @@ class LayerParser {
     DropShadowEffect? dropShadowEffect;
     var blurIndex = -1;
     var shadowIndex = -1;
+    var fills = <LayerFill>[];
+    var fillsBeforeShadow = 0;
     var autoOrient = false;
 
     var matteType = MatteType.none;
@@ -220,6 +224,8 @@ class LayerParser {
             reader.beginObject();
             var isBlur = false;
             var isShadow = false;
+            var isFill = false;
+            String? effectName;
             while (reader.hasNext()) {
               switch (reader.selectName(_effectsNames)) {
                 case 0:
@@ -233,12 +239,17 @@ class LayerParser {
                       composition,
                     );
                     isShadow = true;
+                  } else if (type == 21) {
+                    var fill = LayerFillParser.parse(reader, composition);
+                    if (fill != null) {
+                      fills.add(fill);
+                    }
+                    isFill = true;
                   } else {
                     unsupportedEffect = true;
                   }
                 case 1:
-                  var effectName = reader.nextString();
-                  effectNames.add(effectName);
+                  effectName = reader.nextString();
                 default:
                   reader.skipName();
                   reader.skipValue();
@@ -250,6 +261,10 @@ class LayerParser {
             }
             if (isShadow) {
               shadowIndex = effectIndex;
+              fillsBeforeShadow = fills.length;
+            }
+            if (effectName != null && !isFill) {
+              effectNames.add(effectName);
             }
             effectIndex++;
           }
@@ -372,6 +387,10 @@ class LayerParser {
       dropShadowEffect: dropShadowEffect,
       blurPrecedesShadow:
           blurIndex >= 0 && shadowIndex >= 0 && blurIndex < shadowIndex,
+      fills: fills,
+      fillsBeforeShadow: dropShadowEffect == null
+          ? fills.length
+          : fillsBeforeShadow,
       blendMode: blendMode,
     );
   }
