@@ -37,6 +37,7 @@ class SolidLayer extends BaseLayer {
 
     var alpha = (parentAlpha * backgroundAlpha).round();
     paint.setAlpha(alpha);
+    paint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
 
     if (_colorFilterAnimation != null) {
       paint.colorFilter = _colorFilterAnimation!.value;

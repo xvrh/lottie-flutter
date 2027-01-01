@@ -138,6 +138,7 @@ abstract class BaseStrokeContent
                 255)
             .round();
     paint.setAlpha(alpha.clamp(0, 255));
+    paint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
     paint.strokeWidth = _widthAnimation.value;
     if (paint.strokeWidth <= 0) {
       // Android draws a hairline stroke for 0, After Effects doesn't.

@@ -25,6 +25,13 @@ class LottieDrawable {
   FilterQuality? filterQuality;
 
   /// Gives a suggestion whether to paint with anti-aliasing, or not. Default is true.
+  ///
+  /// When it is false, the edges of the fills, the strokes, the solids, the
+  /// images, the masks and the texts drawn with the glyphs of the animation are
+  /// not smoothed. The texts drawn with a font stay smooth: Flutter has no
+  /// setting for them.
+  ///
+  /// It has no effect with the default settings of Impeller.
   bool antiAliasingSuggested = true;
 
   LottieDrawable(
@@ -136,6 +143,7 @@ class LottieDrawable {
 
   List<Object?> configHash() {
     return [
+      antiAliasingSuggested,
       enableMergePaths,
       filterQuality,
       frameRate,

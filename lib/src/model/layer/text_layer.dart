@@ -147,6 +147,8 @@ class TextLayer extends BaseLayer {
     canvas.save();
     canvas.transform(parentMatrix.storage);
 
+    _fillPaint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
+    _strokePaint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
     _configurePaint(documentData, parentAlpha, 0);
 
     if (lottieDrawable.useTextGlyphs) {
