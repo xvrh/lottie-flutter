@@ -70,13 +70,18 @@ class LottieComposition {
     try {
       return LottieCompositionParser.parse(composition, reader);
     } catch (e) {
-      if (!reader.isExhausted) rethrow;
       // The first scope is the document: without another one, the animation
       // has not started.
       if (reader.stackSize == 1) {
-        if (e is JsonDataException) rethrow;
-        throw _tooShortException(bytes);
+        if (reader.isExhausted && e is! JsonDataException) {
+          throw _tooShortException(bytes);
+        }
+        throw JsonDataException(
+          'Expected an animation but the content is not a JSON object '
+          '(length: ${bytes.length})',
+        );
       }
+      if (!reader.isExhausted) rethrow;
       throw JsonDataException(
         'The animation is incomplete: its content ends after '
         '${bytes.length} bytes at path ${reader.getPath()}',
