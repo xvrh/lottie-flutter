@@ -7,10 +7,20 @@ class LayerShadow {
   final double sigma;
   final Color color;
 
-  LayerShadow({required this.offset, required this.sigma, required this.color});
+  /// The color of the content that casts the shadow, when a Fill effect before
+  /// the shadow changes it.
+  final Color? contentFill;
+
+  LayerShadow({
+    required this.offset,
+    required this.sigma,
+    required this.color,
+    required this.contentFill,
+  });
 }
 
-/// The blur or the shadow of a layer that only draws one solid fill.
+/// The effects of a layer that only draws one solid fill: its blur or its
+/// shadow, and the color of its Fill effects.
 ///
 /// Blurring the outline of the fill looks the same as blurring the layer, without
 /// the offscreen buffer that slows down the low-end phones. It is also closer to
@@ -18,11 +28,19 @@ class LayerShadow {
 class FillEffect {
   final double blurSigma;
   final LayerShadow? shadow;
+  final Color? color;
 
-  FillEffect({required this.blurSigma, required this.shadow});
+  FillEffect({
+    required this.blurSigma,
+    required this.shadow,
+    required this.color,
+  });
 
   /// The [path] is in canvas pixels, like the effect.
   void draw(Canvas canvas, Path path, Paint paint) {
+    if (color case var color?) {
+      paint.color = color.withValues(alpha: color.a * paint.color.a);
+    }
     var shadow = this.shadow;
     if (shadow != null) {
       var color = shadow.color;
@@ -80,6 +98,7 @@ class LayerEffectCompositor {
     required Rect contentBounds,
     required double spread,
     required ImageFilter filter,
+    required ColorFilter? colorFilter,
     required Paint paint,
     required void Function(Canvas canvas) drawContent,
   }) {
@@ -92,7 +111,7 @@ class LayerEffectCompositor {
       return;
     }
     paint
-      ..colorFilter = null
+      ..colorFilter = colorFilter
       ..imageFilter = filter;
     canvas.saveLayer(bounds, paint);
     drawContent(canvas);

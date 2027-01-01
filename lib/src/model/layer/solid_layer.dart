@@ -23,6 +23,9 @@ class SolidLayer extends BaseLayer {
   }
 
   @override
+  Paint? get onlyPaint => _colorFilterAnimation == null ? paint : null;
+
+  @override
   void drawLayer(
     Canvas canvas,
     Matrix4 parentMatrix, {

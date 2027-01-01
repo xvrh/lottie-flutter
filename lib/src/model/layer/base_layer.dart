@@ -8,6 +8,7 @@ import '../../animation/content/content.dart';
 import '../../animation/content/drawing_content.dart';
 import '../../animation/content/fill_content.dart';
 import '../../animation/keyframe/base_keyframe_animation.dart';
+import '../../animation/keyframe/color_keyframe_animation.dart';
 import '../../animation/keyframe/double_keyframe_animation.dart';
 import '../../animation/keyframe/drop_shadow_keyframe_animation.dart';
 import '../../animation/keyframe/mask_keyframe_animation.dart';
@@ -101,6 +102,8 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   BaseKeyframeAnimation<double, double>? _blurAnimation;
   BaseKeyframeAnimation<double, double>? _blurDimensions;
   DropShadowKeyframeAnimation? _dropShadowAnimation;
+  final _fills =
+      <({ColorKeyframeAnimation color, DoubleKeyframeAnimation opacity})>[];
   final Matrix4 _effectMatrix = Matrix4.identity();
   final Paint _effectPaint = ui.Paint();
   final Paint _shadowPaint = ui.Paint();
@@ -157,6 +160,15 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         this,
         shadow,
       );
+    }
+    for (var fill in layerModel.fills) {
+      var color = fill.color.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(color);
+      var opacity = fill.opacity.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(opacity);
+      _fills.add((color: color, opacity: opacity));
     }
   }
 
@@ -256,7 +268,12 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     var blur = _blurSigmas();
     var shadow = _visibleShadow();
     var hasEffect = blur.$1 > 0.01 || blur.$2 > 0.01 || shadow != null;
-    if (hasEffect && alpha == 0 || hasMatteOnThisLayer() && parentAlpha == 0) {
+    var fill = _fillColor(
+      shadow == null ? 0 : layerModel.fillsBeforeShadow,
+      _fills.length,
+    );
+    if ((hasEffect || fill != null) && alpha == 0 ||
+        hasMatteOnThisLayer() && parentAlpha == 0) {
       // The offscreen buffers of the effects and the matte would show nothing.
       _recordRenderTime(L.endSection(_drawTraceName));
       return;
@@ -264,7 +281,8 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     if (!hasMatteOnThisLayer() &&
         !hasMasksOnThisLayer() &&
         blendMode == null &&
-        !hasEffect) {
+        !hasEffect &&
+        fill == null) {
       _matrix.preConcat(transform.getMatrix());
       _matrix.flatten();
       L.beginSection('Layer#drawLayer');
@@ -281,7 +299,14 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       _matrix.preConcat(transform.getMatrix());
       _matrix.flatten();
       if (!bounds.isEmpty) {
-        _drawLayerEffects(canvas, bounds, blur, shadow, alpha: alpha);
+        _drawLayerEffects(
+          canvas,
+          bounds,
+          blur,
+          shadow,
+          alpha: alpha,
+          fill: fill,
+        );
       }
       _recordRenderTime(L.endSection(_drawTraceName));
       return;
@@ -314,10 +339,18 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     if (!bounds.isEmpty) {
       L.beginSection('Layer#saveLayer');
       // The opacity of a layer applies after its effects.
-      _contentPaint.setAlpha(hasEffect ? alpha : 255);
+      _contentPaint.setAlpha(hasEffect || fill != null ? alpha : 255);
       _contentPaint.blendMode = blendMode ?? ui.BlendMode.srcOver;
       _contentPaint.imageFilter = null;
+      _contentPaint.colorFilter = _fillFilter(fill);
       canvas.saveLayer(bounds, _contentPaint);
+      if (fill != null) {
+        // The masks are drawn with the same paint.
+        _contentPaint
+          ..colorFilter = null
+          ..setAlpha(255);
+        alpha = 255;
+      }
       L.endSection('Layer#saveLayer');
 
       // Clear the off screen buffer. This is necessary for some phones.
@@ -775,8 +808,25 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       ),
       sigma: shadow.sigma * sqrt(scaleX * scaleY),
       color: shadow.color,
+      contentFill: _fillColor(0, layerModel.fillsBeforeShadow),
     );
   }
+
+  /// The color that the Fill effects from [start] to [end] give to the layer,
+  /// with their opacity as its alpha, or null if there are none.
+  Color? _fillColor(int start, int end) {
+    if (start == end) {
+      return null;
+    }
+    var opacity = 1.0;
+    for (var i = start; i < end; i++) {
+      opacity *= _fills[i].opacity.value.clamp(0, 1);
+    }
+    return _fills[end - 1].color.value.withValues(alpha: opacity);
+  }
+
+  static ColorFilter? _fillFilter(Color? fill) =>
+      fill == null ? null : ColorFilter.mode(fill, BlendMode.srcIn);
 
   ui.ImageFilter _blurFilter(double sigmaX, double sigmaY) {
     if (_cachedBlurFilter != null &&
@@ -808,9 +858,20 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   /// The only thing that this layer draws, when it is a solid fill.
   FillContent? get onlyFill => null;
 
+  /// The only paint that this layer draws with, when its color filter is free.
+  Paint? get onlyPaint => null;
+
+  /// The area of the canvas where this layer can draw with [matrix]. The
+  /// [contentBounds] may leave out the effects of its children.
+  Rect bufferBounds(Rect contentBounds, Matrix4 matrix) => contentBounds;
+
   /// The effect that [onlyFill] can draw itself, or null if the layer has to go
   /// through an offscreen buffer.
-  FillEffect? _fillEffect((double, double) blur, LayerShadow? shadow) {
+  FillEffect? _fillEffect(
+    (double, double) blur,
+    LayerShadow? shadow,
+    Color? color,
+  ) {
     var fill = onlyFill;
     if (fill == null || fill.hasColorFilter || hasMasksOnThisLayer()) {
       return null;
@@ -820,20 +881,36 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     if (hasBlur && (shadow != null || (sigmaX - sigmaY).abs() > 0.01)) {
       return null;
     }
-    return FillEffect(blurSigma: hasBlur ? sigmaX : 0, shadow: shadow);
+    return FillEffect(
+      blurSigma: hasBlur ? sigmaX : 0,
+      shadow: shadow,
+      color: color,
+    );
   }
 
   /// Draws the content of the layer, its masks, its effects, then its opacity.
+  ///
+  /// The [fill] is the color given by the Fill effects that come after the
+  /// [shadow], or by all of them without a shadow.
   void _drawLayerEffects(
     Canvas canvas,
     Rect bounds,
     (double, double) blur,
     LayerShadow? shadow, {
     required int alpha,
+    Color? fill,
   }) {
-    var fillEffect = _fillEffect(blur, shadow);
+    if (fill != null || shadow?.contentFill != null) {
+      bounds = bufferBounds(bounds, _matrix);
+    }
+
+    var fillEffect = _fillEffect(
+      blur,
+      shadow,
+      shadow == null ? fill : shadow.contentFill,
+    );
     if (fillEffect != null) {
-      var fill = onlyFill!..effect = fillEffect;
+      var fillContent = onlyFill!..effect = fillEffect;
       if (shadow == null) {
         drawLayer(canvas, _matrix, parentAlpha: alpha);
       } else {
@@ -841,10 +918,28 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
           canvas,
           _boundsIncludingShadow(bounds, shadow),
           alpha,
+          fill,
           () => drawLayer(canvas, _matrix, parentAlpha: 255),
         );
       }
-      fill.effect = null;
+      fillContent.effect = null;
+      return;
+    }
+
+    if (shadow == null && blur.$1 <= 0.01 && blur.$2 <= 0.01) {
+      if (onlyPaint case var paint?) {
+        paint.colorFilter = _fillFilter(fill);
+        drawLayer(canvas, _matrix, parentAlpha: alpha);
+        paint.colorFilter = null;
+      } else {
+        _drawTranslucent(
+          canvas,
+          bounds,
+          alpha,
+          fill,
+          () => drawLayer(canvas, _matrix, parentAlpha: 255),
+        );
+      }
       return;
     }
 
@@ -860,23 +955,26 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       sigmaX: blur.$1,
       sigmaY: blur.$2,
       shadow: shadow,
+      fill: fill,
     );
     picture.dispose();
   }
 
-  /// Applies the opacity to everything that [draw] draws, so that a shadow
-  /// doesn't show through the content.
+  /// Applies the color of the [fill], then the opacity to everything that
+  /// [draw] draws, so that a shadow doesn't show through the content.
   void _drawTranslucent(
     Canvas canvas,
     Rect bounds,
     int alpha,
+    Color? fill,
     void Function() draw,
   ) {
-    if (alpha == 255) {
+    if (alpha == 255 && fill == null) {
       draw();
       return;
     }
     _effectPaint
+      ..colorFilter = _fillFilter(fill)
       ..imageFilter = null
       ..setAlpha(alpha);
     canvas.saveLayer(
@@ -896,10 +994,19 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     required double sigmaX,
     required double sigmaY,
     required LayerShadow? shadow,
+    required Color? fill,
   }) {
     var hasBlur = sigmaX > 0.01 || sigmaY > 0.01;
     if (shadow == null) {
-      _blurPicture(canvas, bounds, picture, sigmaX, sigmaY, alpha: alpha);
+      _blurPicture(
+        canvas,
+        bounds,
+        picture,
+        sigmaX,
+        sigmaY,
+        alpha: alpha,
+        fill: fill,
+      );
       return;
     }
 
@@ -915,6 +1022,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         sigmaX,
         sigmaY,
         alpha: alpha,
+        fill: fill,
       );
       shadowed.dispose();
       return;
@@ -932,6 +1040,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       canvas,
       _boundsIncludingShadow(contentBounds, shadow),
       alpha,
+      fill,
       () =>
           _shadowThenContent(canvas, contentBounds, blurred ?? picture, shadow),
     );
@@ -951,6 +1060,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     double sigmaX,
     double sigmaY, {
     int alpha = 255,
+    Color? fill,
   }) {
     _effectPaint.setAlpha(alpha);
     LayerEffectCompositor.drawBlurred(
@@ -958,6 +1068,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       contentBounds: bounds,
       spread: max(sigmaX, sigmaY) * 3,
       filter: _blurFilter(sigmaX, sigmaY),
+      colorFilter: _fillFilter(fill),
       paint: _effectPaint,
       drawContent: (target) {
         target.drawPicture(picture);
@@ -971,17 +1082,25 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     ui.Picture picture,
     LayerShadow shadow,
   ) {
+    var fill = shadow.contentFill;
+    var color = shadow.color;
     LayerEffectCompositor.drawDropShadow(
       canvas: canvas,
       contentBounds: bounds,
       offset: shadow.offset,
       sigma: shadow.sigma,
-      color: shadow.color,
+      color: fill == null ? color : color.withValues(alpha: color.a * fill.a),
       paint: _shadowPaint,
       blurFilter: shadow.sigma > 0.5 ? _shadowFilter(shadow.sigma) : null,
       content: picture,
     );
-    canvas.drawPicture(picture);
+    _drawTranslucent(
+      canvas,
+      bounds,
+      255,
+      fill,
+      () => canvas.drawPicture(picture),
+    );
   }
 
   Rect _boundsIncludingShadow(Rect bounds, LayerShadow shadow) {

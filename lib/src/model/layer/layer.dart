@@ -9,6 +9,7 @@ import '../animatable/animatable_transform.dart';
 import '../content/blur_effect.dart';
 import '../content/content_model.dart';
 import '../content/drop_shadow_effect.dart';
+import '../content/layer_fill.dart';
 import '../content/mask.dart';
 
 enum LayerType { preComp, solid, image, nullLayer, shape, text, unknown }
@@ -52,6 +53,11 @@ class Layer {
 
   /// True when Gaussian blur is listed before drop shadow in the effect stack.
   final bool blurPrecedesShadow;
+  final List<LayerFill> fills;
+
+  /// How many of the [fills] are listed before drop shadow in the effect stack:
+  /// all of them without [dropShadowEffect].
+  final int fillsBeforeShadow;
   final BlendMode? blendMode;
 
   Layer({
@@ -83,6 +89,8 @@ class Layer {
     this.blurEffect,
     this.dropShadowEffect,
     this.blurPrecedesShadow = false,
+    this.fills = const [],
+    this.fillsBeforeShadow = 0,
     this.blendMode,
   });
 

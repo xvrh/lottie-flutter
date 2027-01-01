@@ -16,6 +16,9 @@ class ImageLayer extends BaseLayer {
   ImageLayer(super.lottieDrawable, super.layerModel);
 
   @override
+  Paint? get onlyPaint => _colorFilterAnimation == null ? paint : null;
+
+  @override
   void drawLayer(
     Canvas canvas,
     Matrix4 parentMatrix, {

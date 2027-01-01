@@ -150,13 +150,7 @@ class CompositionLayer extends BaseLayer {
     required int parentAlpha,
   }) {
     L.beginSection('CompositionLayer#draw');
-    var newClipRect = Rect.fromLTWH(
-      0,
-      0,
-      layerModel.preCompWidth.toDouble(),
-      layerModel.preCompHeight.toDouble(),
-    );
-    newClipRect = parentMatrix.mapRect(newClipRect);
+    var newClipRect = _clipRectFor(parentMatrix);
     _clipRect = newClipRect;
 
     // Apply off-screen rendering only when needed in order to improve rendering performance.
@@ -185,6 +179,22 @@ class CompositionLayer extends BaseLayer {
     }
     canvas.restore();
     L.endSection('CompositionLayer#draw');
+  }
+
+  Rect _clipRectFor(Matrix4 matrix) => matrix.mapRect(
+    Rect.fromLTWH(
+      0,
+      0,
+      layerModel.preCompWidth.toDouble(),
+      layerModel.preCompHeight.toDouble(),
+    ),
+  );
+
+  @override
+  Rect bufferBounds(Rect contentBounds, Matrix4 matrix) {
+    var clip = _clipRectFor(matrix);
+    // The layers are not clipped when the pre-composition has no size.
+    return clip.isEmpty ? lottieDrawable.compositionLayer.clipRect : clip;
   }
 
   @override

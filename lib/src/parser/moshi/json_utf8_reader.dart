@@ -881,6 +881,18 @@ class JsonUtf8Reader extends JsonReader {
     pathNames[stackSize - 1] = 'null';
   }
 
+  @override
+  List<int>? nextSource() {
+    var token = peek();
+    // Peeking consumes the opening bracket.
+    var start = buffer.position - 1;
+    skipValue();
+    if (token != Token.beginArray && token != Token.beginObject) {
+      return null;
+    }
+    return buffer.buffer.sublist(start, buffer.position);
+  }
+
   /// Returns the next character in the stream that is neither whitespace nor a
   /// part of a comment. When this returns, the returned character is always at
   /// {buffer.getByte(0)}.
