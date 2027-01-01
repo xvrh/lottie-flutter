@@ -189,7 +189,7 @@ class TextLayer extends BaseLayer {
     int indexInDocument,
   ) {
     Color fillPaintColor;
-    if (_colorCallbackAnimation != null) {
+    if (_colorCallbackAnimation?.valueCallback?.isSet ?? false) {
       // dynamic property takes priority
       fillPaintColor = _colorCallbackAnimation!.value;
     } else if (_colorAnimation != null &&
@@ -202,7 +202,7 @@ class TextLayer extends BaseLayer {
     _fillPaint.color = fillPaintColor.withValues(alpha: _fillPaint.color.a);
 
     Color strokePaintColor;
-    if (_strokeColorCallbackAnimation != null) {
+    if (_strokeColorCallbackAnimation?.valueCallback?.isSet ?? false) {
       strokePaintColor = _strokeColorCallbackAnimation!.value;
     } else if (_strokeColorAnimation != null &&
         _isIndexInRangeSelection(indexInDocument)) {
@@ -223,7 +223,7 @@ class TextLayer extends BaseLayer {
     _fillPaint.setAlpha(alpha);
     _strokePaint.setAlpha(alpha);
 
-    if (_strokeWidthCallbackAnimation != null) {
+    if (_strokeWidthCallbackAnimation?.valueCallback?.isSet ?? false) {
       _strokePaint.strokeWidth = _strokeWidthCallbackAnimation!.value;
     } else if (_strokeWidthAnimation != null &&
         _isIndexInRangeSelection(indexInDocument)) {
@@ -330,7 +330,7 @@ class TextLayer extends BaseLayer {
     int parentAlpha,
   ) {
     double textSize;
-    if (_textSizeCallbackAnimation != null) {
+    if (_textSizeCallbackAnimation?.valueCallback?.isSet ?? false) {
       textSize = _textSizeCallbackAnimation!.value;
     } else if (_textSizeAnimation != null) {
       textSize = _textSizeAnimation!.value;
@@ -344,7 +344,7 @@ class TextLayer extends BaseLayer {
 
     // Add tracking
     var tracking = documentData.tracking / 10;
-    if (_trackingCallbackAnimation != null) {
+    if (_trackingCallbackAnimation?.valueCallback?.isSet ?? false) {
       tracking += _trackingCallbackAnimation!.value;
     } else if (_trackingAnimation != null) {
       tracking += _trackingAnimation!.value;
@@ -440,7 +440,7 @@ class TextLayer extends BaseLayer {
       text = textDelegate(text);
     }
     double textSize;
-    if (_textSizeCallbackAnimation != null) {
+    if (_textSizeCallbackAnimation?.valueCallback?.isSet ?? false) {
       textSize = _textSizeCallbackAnimation!.value;
     } else if (_textSizeAnimation != null) {
       textSize = _textSizeAnimation!.value;
@@ -451,7 +451,7 @@ class TextLayer extends BaseLayer {
 
     // Calculate tracking
     var tracking = documentData.tracking / 10;
-    if (_trackingCallbackAnimation != null) {
+    if (_trackingCallbackAnimation?.valueCallback?.isSet ?? false) {
       tracking += _trackingCallbackAnimation!.value;
     } else if (_trackingAnimation != null) {
       tracking += _trackingAnimation!.value;

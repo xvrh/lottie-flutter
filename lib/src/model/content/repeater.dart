@@ -11,14 +11,12 @@ class Repeater implements ContentModel {
   final AnimatableDoubleValue copies;
   final AnimatableDoubleValue offset;
   final AnimatableTransform transform;
-  final bool hidden;
 
   Repeater({
     this.name,
     required this.copies,
     required this.offset,
     required this.transform,
-    required this.hidden,
   });
 
   @override
