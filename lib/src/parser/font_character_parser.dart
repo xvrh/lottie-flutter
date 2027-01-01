@@ -76,11 +76,16 @@ class FontCharacterParser {
   }
 
   /// Before 4.8.0, Bodymovin exported each character twice, side by side, and
-  /// the tangents of the first one were absolute.
-  static void convertOldCharacter(FontCharacter character) {
+  /// the tangents of the first one were absolute. With [hasRelativeTangents],
+  /// they are already converted.
+  static void convertOldCharacter(
+    FontCharacter character, {
+    required bool hasRelativeTangents,
+  }) {
     var shapes = character.shapes;
     if (shapes.isEmpty) return;
     shapes.removeRange(1, shapes.length);
+    if (hasRelativeTangents) return;
     for (var path in shapes.first.items.whereType<ShapePath>()) {
       for (var keyframe in path.shapePath.keyframes) {
         keyframe.startValue?.convertAbsoluteTangents();

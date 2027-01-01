@@ -25,6 +25,7 @@ class LottieCompositionParser {
     'chars', // 9
     'markers', // 10
     'slots', // 11
+    '__complete', // 12
   ]);
 
   static LottieComposition parse(
@@ -103,6 +104,12 @@ class LottieCompositionParser {
           _parseMarkers(reader, composition, parameters.markers);
         case 11:
           parameters.slots = SlotsParser.parse(reader);
+        case 12:
+          if (reader.peek() == Token.boolean) {
+            parameters.hasAbsoluteTangents = reader.nextBoolean();
+          } else {
+            reader.skipValue();
+          }
         default:
           reader.skipName();
           reader.skipValue();
@@ -110,9 +117,13 @@ class LottieCompositionParser {
     }
     // Only now, as the version can come after the characters.
     if (hasOldCharacters) {
-      parameters.characters.values.forEach(
-        FontCharacterParser.convertOldCharacter,
-      );
+      for (var character in parameters.characters.values) {
+        FontCharacterParser.convertOldCharacter(
+          character,
+          // The tangents of the whole file were converted when they were read.
+          hasRelativeTangents: parameters.hasAbsoluteTangents,
+        );
+      }
     }
     if (parameters.startFrame == parameters.endFrame) {
       throw JsonDataException(
