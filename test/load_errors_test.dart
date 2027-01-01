@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lottie/lottie.dart';
+import 'package:lottie/src/model/content/shape_fill.dart';
 import 'package:lottie/src/parser/moshi/json_reader.dart';
 
 Uint8List _animation({
@@ -37,6 +38,17 @@ Uint8List _zip(Map<String, String> files) {
   }
   return ZipEncoder().encodeBytes(archive);
 }
+
+Color? _fillColor(LottieComposition composition) => composition
+    .layers
+    .single
+    .shapes
+    .whereType<ShapeFill>()
+    .single
+    .color!
+    .keyframes
+    .single
+    .startValue;
 
 Matcher _throwsDataError(String message) => throwsA(
   isA<JsonDataException>().having((e) => e.message, 'message', message),
@@ -303,6 +315,99 @@ void main() {
       ..._zip({'animation.json': _everyToken}),
       ...Uint8List(3),
     ]);
+  });
+
+  group('With a byte order mark,', () {
+    const byteOrderMark = '\uFEFF';
+
+    for (var MapEntry(key: name, value: load) in {
+      'an animation': (String json) =>
+          LottieComposition.fromBytes(utf8.encode(json)),
+      'a gzip': (String json) => LottieComposition.fromBytes(
+        GZipEncoder().encodeBytes(utf8.encode(json)),
+        decoder: LottieComposition.decodeGZip,
+      ),
+      'a zip': (String json) =>
+          LottieComposition.fromBytes(_zip({'animation.json': json})),
+      'a dotLottie': (String json) =>
+          LottieComposition.fromBytes(_zip({'a/animation.json': json})),
+    }.entries) {
+      test('loads $name', () async {
+        for (var json in [
+          _everyToken,
+          // Parsed twice: the slots come after the property that uses them.
+          _everyToken
+              .replaceFirst('"c":{', '"c":{"sid":"color",')
+              .replaceFirst(
+                RegExp(r'}$'),
+                ',"slots":{"color":{"p":{"k":[0,0,1,1]}}}}',
+              ),
+        ]) {
+          var expected = await load(json);
+          var composition = await load('$byteOrderMark$json');
+
+          expect('$composition', '$expected');
+          expect(_fillColor(composition), _fillColor(expected));
+          expect(composition.bounds, expected.bounds);
+          expect(composition.startFrame, expected.startFrame);
+          expect(composition.endFrame, expected.endFrame);
+          expect(composition.frameRate, expected.frameRate);
+          expect(composition.markers.single.name, 'mé');
+          expect(composition.warnings, expected.warnings);
+        }
+      });
+    }
+
+    test('explains that the content is too short', () {
+      for (var content in ['', ' ', '{', '5', '  ', 'null']) {
+        expect(
+          () => LottieComposition.parseJsonBytes(
+            utf8.encode('$byteOrderMark$content'),
+          ),
+          _throwsDataError(
+            'Expected an animation but the content is empty or too short '
+            '(length: ${3 + content.length})',
+          ),
+          reason: '"$content"',
+        );
+      }
+    });
+
+    test('explains that the animation is incomplete, wherever it is cut', () {
+      String error(List<int> bytes) {
+        try {
+          LottieComposition.parseJsonBytes(bytes);
+        } on JsonDataException catch (e) {
+          return e.message;
+        }
+        return 'no error';
+      }
+
+      var bytes = utf8.encode(_everyToken);
+      for (var length = 2; length < bytes.length; length++) {
+        var cut = bytes.sublist(0, length);
+        var expected = error(cut);
+        expect(expected, contains('after $length bytes at path'));
+        expect(
+          error([...utf8.encode(byteOrderMark), ...cut]),
+          expected.replaceFirst('$length bytes', '${length + 3} bytes'),
+        );
+      }
+    });
+
+    test('ignores only the one at the start', () {
+      for (var bytes in [
+        utf8.encode('$byteOrderMark$byteOrderMark$_everyToken'),
+        utf8.encode(' $byteOrderMark$_everyToken'),
+        [0xEF, 0xBB, ...utf8.encode(_everyToken)],
+      ]) {
+        expect(
+          () => LottieComposition.parseJsonBytes(bytes),
+          throwsA(isA<Exception>()),
+          reason: '${bytes.take(6)}',
+        );
+      }
+    });
   });
 
   group('The errorBuilder receives the error', () {
