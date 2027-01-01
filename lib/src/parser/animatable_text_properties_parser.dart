@@ -2,11 +2,13 @@ import '../composition.dart';
 import '../model/animatable/animatable_color_value.dart';
 import '../model/animatable/animatable_double_value.dart';
 import '../model/animatable/animatable_integer_value.dart';
+import '../model/animatable/animatable_path_value.dart';
 import '../model/animatable/animatable_text_properties.dart';
 import '../model/animatable/animatable_text_range_selector.dart';
 import '../model/animatable/animatable_text_style.dart';
 import '../model/content/text_range_units.dart';
 import '../value/keyframe.dart';
+import 'animatable_path_value_parser.dart';
 import 'animatable_value_parser.dart';
 import 'moshi/json_reader.dart';
 
@@ -21,6 +23,7 @@ class AnimatableTextPropertiesParser {
         'e', // end
         'o', // offset
         'r', // text range units (percent or index)
+        'b', // what the range counts (2: the characters without the spaces)
       ]);
   static final JsonReaderOptions _animatablePropertiesNames =
       JsonReaderOptions.of([
@@ -29,6 +32,7 @@ class AnimatableTextPropertiesParser {
         'sw',
         't',
         'o', // opacity
+        'p', // position
       ]);
 
   AnimatableTextPropertiesParser();
@@ -57,6 +61,12 @@ class AnimatableTextPropertiesParser {
     }
     reader.endObject();
 
+    if (textStyle?.position == null) {
+      // The position moves a character in proportion to the part of it that is
+      // inside of the range, the other properties apply to whole characters.
+      rangeSelector = rangeSelector?.rounded();
+    }
+
     return AnimatableTextProperties(
       textStyle: textStyle,
       rangeSelector: rangeSelector,
@@ -67,20 +77,21 @@ class AnimatableTextPropertiesParser {
     JsonReader reader,
     LottieComposition composition,
   ) {
-    AnimatableIntegerValue? start;
-    AnimatableIntegerValue? end;
-    AnimatableIntegerValue? offset;
+    AnimatableDoubleValue? start;
+    AnimatableDoubleValue? end;
+    AnimatableDoubleValue? offset;
     var units = TextRangeUnits.charIndex;
+    var excludesSpaces = false;
 
     reader.beginObject();
     while (reader.hasNext()) {
       switch (reader.selectName(_animatableRangePropertiesNames)) {
         case 0: // start
-          start = AnimatableValueParser.parseInteger(reader, composition);
+          start = _parseRangeValue(reader, composition);
         case 1: // end
-          end = AnimatableValueParser.parseInteger(reader, composition);
+          end = _parseRangeValue(reader, composition);
         case 2: // offset
-          offset = AnimatableValueParser.parseInteger(reader, composition);
+          offset = _parseRangeValue(reader, composition);
         case 3: // text range units (percent or index)
           var textRangeUnits = reader.nextInt();
           if (textRangeUnits != 1 && textRangeUnits != 2) {
@@ -93,6 +104,12 @@ class AnimatableTextPropertiesParser {
                 ? TextRangeUnits.percent
                 : TextRangeUnits.charIndex;
           }
+        case 4: // what the range counts
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            excludesSpaces = reader.nextInt() == 2;
+          }
         default:
           reader.skipName();
           reader.skipValue();
@@ -103,7 +120,7 @@ class AnimatableTextPropertiesParser {
     // If no start value is provided, default to a non-animated value of 0 to match
     // After Effects/Bodymovin.
     if (start == null && end != null) {
-      start = AnimatableIntegerValue.fromKeyframes([Keyframe.nonAnimated(0)]);
+      start = AnimatableDoubleValue.fromKeyframes([Keyframe.nonAnimated(0)]);
     }
 
     return AnimatableTextRangeSelector(
@@ -111,7 +128,20 @@ class AnimatableTextPropertiesParser {
       end: end,
       offset: offset,
       units: units,
+      excludesSpaces: excludesSpaces,
     );
+  }
+
+  static AnimatableDoubleValue _parseRangeValue(
+    JsonReader reader,
+    LottieComposition composition,
+  ) {
+    var value = AnimatableValueParser.parseFloat(reader, composition);
+    for (var keyframe in value.keyframes) {
+      // The last keyframe can have no value.
+      keyframe.endValue ??= keyframe.startValue;
+    }
+    return value;
   }
 
   static AnimatableTextStyle _parseAnimatableTextStyle(
@@ -123,6 +153,7 @@ class AnimatableTextPropertiesParser {
     AnimatableDoubleValue? strokeWidth;
     AnimatableDoubleValue? tracking;
     AnimatableIntegerValue? opacity;
+    AnimatablePathValue? position;
 
     reader.beginObject();
     while (reader.hasNext()) {
@@ -137,6 +168,15 @@ class AnimatableTextPropertiesParser {
           tracking = AnimatableValueParser.parseFloat(reader, composition);
         case 4: // opacity
           opacity = AnimatableValueParser.parseInteger(reader, composition);
+        case 5: // position
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+          } else {
+            position = AnimatablePathValueParser.parseProperty(
+              reader,
+              composition,
+            );
+          }
         default:
           reader.skipName();
           reader.skipValue();
@@ -150,6 +190,7 @@ class AnimatableTextPropertiesParser {
       strokeWidth: strokeWidth,
       tracking: tracking,
       opacity: opacity,
+      position: position,
     );
   }
 }

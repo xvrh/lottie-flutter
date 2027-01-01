@@ -48,6 +48,8 @@
 - Fix `LottieOptions(enableMergePaths: true)` having no effect: the merge paths were still ignored. An app that already sets it now sees them applied, so its animations can look different. The shapes are also combined correctly when one is cut out of another that surrounds it, when there are three or more of them, and when some are hidden or have trim paths. A `ValueDelegate` still reaches them. The option is still off by default. Add an `enableMergePaths` parameter to the constructor of `LottieDrawable`
 - Fix the dashes of a stroke disappearing when its path has a trim path set to "Individually" and the trim reaches the full path: it was drawn as a solid line
 - Fix the `callback` of a `ValueDelegate` not being drawn while the rest of the animation stays still, when its property has a fixed value in the file or isn't in the file: the animation is now repainted each time the progress changes, like for an animated property. It is also repainted when the callback returns the same value again, so prefer `value` for a value that doesn't change
+- Support the position of a text animator, e.g. a text whose letters fly in one after the other: it was ignored, so the text stayed still at its final place. It is not applied when `LottieDelegates.textDirection` or `LottieDelegates.textStyleForRange` is set
+- Fix a text animator whose range has a start but no end, e.g. a text that appears letter by letter, always applying to the whole text: the range now goes to the end of the text
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
