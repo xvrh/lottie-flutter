@@ -83,10 +83,29 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
     _ => false,
   };
 
-  static Iterable<PathContent> _flatten(PathContent content) =>
-      content is ContentGroup
-      ? content.getPathList().expand(_flatten)
-      : [content];
+  bool get hasIndividualTrimPaths => _pathContents.any(
+    (content) => switch (content) {
+      ContentGroup() => content.hasIndividualTrimPaths,
+      RepeaterContent() => content.hasIndividualTrimPaths,
+      MergePathsContent() => content.hasIndividualTrimPaths,
+      _ => false,
+    },
+  );
+
+  static Iterable<PathContent> _flatten(
+    PathContent content, {
+    bool trimmed = false,
+  }) => switch (content) {
+    ContentGroup() => content.getPathList().expand(
+      (child) => _flatten(
+        child,
+        trimmed: trimmed || content.isTrimmedIndividually(child),
+      ),
+    ),
+    RepeaterContent(hasIndividualTrimPaths: false) when !trimmed =>
+      content.getPathList().expand(_flatten),
+    _ => [content],
+  };
 
   @override
   void absorbContent(List<Content> contents) {
@@ -237,14 +256,27 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
   }
 
   /// The paths of [content], one by one: opposite contours of a group would
-  /// cancel each other in a single path.
-  static Iterable<Path> _pathsOf(PathContent content) {
+  /// cancel each other in a single path. The copies of a path are joined, to
+  /// combine the shapes of a repeater and not its copies. A repeater is a single
+  /// path when it contains individual trim paths, or when those of a group apply
+  /// to it ([trimmed]), as they join the shapes.
+  static Iterable<Path> _pathsOf(PathContent content, {bool trimmed = false}) {
     if (content is ContentGroup) {
       var matrix = content.getTransformationMatrix().storage;
       return content
           .getPathList()
-          .expand(_pathsOf)
+          .expand(
+            (child) => _pathsOf(
+              child,
+              trimmed: trimmed || content.isTrimmedIndividually(child),
+            ),
+          )
           .map((path) => path.transform(matrix));
+    }
+    if (content is RepeaterContent &&
+        !trimmed &&
+        !content.hasIndividualTrimPaths) {
+      return content.getPathList().expand(_pathsOf).map(content.repeat);
     }
     return [
       Path()

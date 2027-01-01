@@ -26,7 +26,6 @@ class RepeaterContent
         GreedyContent,
         KeyPathElementContent {
   final Matrix4 _matrix = Matrix4.identity();
-  final _path = Path();
 
   final LottieDrawable lottieDrawable;
   final BaseLayer layer;
@@ -99,17 +98,23 @@ class RepeaterContent
 
   List<PathContent> getPathList() => _contentGroup!.getPathList();
 
+  bool get hasIndividualTrimPaths => _contentGroup!.hasIndividualTrimPaths;
+
   @override
-  Path getPath() {
-    var contentPath = _contentGroup!.getPath();
-    _path.reset();
+  Path getPath() => repeat(_contentGroup!.getPath());
+
+  /// The copies of [path], in a single path.
+  Path repeat(Path path) {
+    var result = Path()..fillType = path.fillType;
     var copies = _copies.value;
     var offset = _offset.value;
     for (var i = copies.toInt() - 1; i >= 0; i--) {
       _matrix.set(_transform.getMatrixForRepeater(i + offset));
-      _path.addPath(contentPath, Offset.zero, matrix4: _matrix.storage);
+      // Path.combine throws for a copy that isn't finite.
+      if (!_matrix.storage.every((value) => value.isFinite)) continue;
+      result.addPath(path, Offset.zero, matrix4: _matrix.storage);
     }
-    return _path;
+    return result;
   }
 
   @override
