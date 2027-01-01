@@ -14,6 +14,7 @@
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
 - Fix an animation failing to load, or crashing when it is drawn, when a repeater has no transform (`tr`) or a `null` one, or when its transform has no start or end opacity (`so`, `eo`). A missing transform doesn't move the copies, and a missing opacity is 100%
+- Fix the shapes above a hidden repeater (`hd`) disappearing: like lottie-web, a hidden repeater now draws all its copies
 - Fix an animation failing to load when a property of a transform, e.g. the rotation of a layer or of a shape group, is `null` or has no value (its `k` is `null` or missing): it now has its default value
 - Fix an unrelated layer being used as a track matte, and disappearing, when it is above a matte that is an unsupported layer, e.g. a video. That matte is now ignored: the layer that uses it is drawn without a matte
 - Fix the track matte of an unsupported layer, e.g. a video, being drawn as a normal layer
