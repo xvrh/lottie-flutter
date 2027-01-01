@@ -41,6 +41,10 @@ class CompositionParameters {
   /// Whether a property had the id of a slot that wasn't known yet.
   bool hasUnresolvedSlotIds = false;
 
+  /// Whether the file was saved after lottie-web processed it (`__complete`):
+  /// the tangents of its paths are absolute, not relative to their vertex.
+  bool hasAbsoluteTangents = false;
+
   static CompositionParameters forComposition(LottieComposition composition) =>
       composition._parameters;
 }
@@ -52,10 +56,15 @@ class LottieComposition {
     }
     var composition = _parse(bytes);
     var parameters = composition._parameters;
-    if (parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) {
-      // The slots come after properties that use them in the file: parse it
-      // again with the slots known from the start.
-      composition = _parse(bytes, slots: parameters.slots);
+    if ((parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) ||
+        parameters.hasAbsoluteTangents) {
+      // The slots or `__complete` come after properties that depend on them in
+      // the file: parse it again with both known from the start.
+      composition = _parse(
+        bytes,
+        slots: parameters.slots,
+        hasAbsoluteTangents: parameters.hasAbsoluteTangents,
+      );
     }
     return composition;
   }
@@ -63,9 +72,12 @@ class LottieComposition {
   static LottieComposition _parse(
     List<int> bytes, {
     Map<String, List<int>> slots = const {},
+    bool hasAbsoluteTangents = false,
   }) {
     var composition = LottieComposition._();
-    composition._parameters.slots = slots;
+    composition._parameters
+      ..slots = slots
+      ..hasAbsoluteTangents = hasAbsoluteTangents;
     var reader = JsonReader.fromBytes(bytes);
     try {
       return LottieCompositionParser.parse(composition, reader);

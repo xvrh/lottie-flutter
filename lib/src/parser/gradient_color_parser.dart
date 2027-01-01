@@ -38,7 +38,11 @@ class GradientColorParser {
       reader.beginArray();
     }
     while (reader.hasNext()) {
-      array.add(reader.nextDouble());
+      if (reader.peek() == Token.nullToken) {
+        _skipLastNulls(reader, array);
+      } else {
+        array.add(reader.nextDouble());
+      }
     }
     if (array.length == 4 && array[0] == 1) {
       // If a gradient color only contains one color at position 1, add a second stop with the same
@@ -83,6 +87,25 @@ class GradientColorParser {
     var gradientColor = GradientColor(positions, colors);
     gradientColor = _addOpacityStopsToGradientIfNeeded(gradientColor, array);
     return gradientColor;
+  }
+
+  /// LottieFiles can add nulls after the opacity stops when it changes the
+  /// colors.
+  void _skipLastNulls(JsonReader reader, List<double> array) {
+    var path = reader.getPath();
+    while (reader.hasNext() && reader.peek() == Token.nullToken) {
+      reader.skipValue();
+    }
+    var hasAllColors =
+        array.length >= _colorPoints * 4 ||
+        (array.length == 4 && array[0] == 1);
+    if (reader.hasNext() || !hasAllColors) {
+      throw JsonDataException(
+        'Expected a double but was ${Token.nullToken} at path $path',
+      );
+    }
+    // The position of an opacity stop that lost its opacity.
+    if (array.length.isOdd) array.removeLast();
   }
 
   /// This cheats a little bit.

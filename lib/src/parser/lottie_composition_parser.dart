@@ -25,6 +25,7 @@ class LottieCompositionParser {
     'chars', // 9
     'markers', // 10
     'slots', // 11
+    '__complete', // 12
   ]);
 
   static LottieComposition parse(
@@ -93,6 +94,12 @@ class LottieCompositionParser {
           _parseMarkers(reader, composition, parameters.markers);
         case 11:
           parameters.slots = SlotsParser.parse(reader);
+        case 12:
+          if (reader.peek() == Token.boolean) {
+            parameters.hasAbsoluteTangents = reader.nextBoolean();
+          } else {
+            reader.skipValue();
+          }
         default:
           reader.skipName();
           reader.skipValue();

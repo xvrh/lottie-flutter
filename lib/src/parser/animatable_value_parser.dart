@@ -53,7 +53,15 @@ class AnimatableValueParser {
     JsonReader reader,
     LottieComposition composition,
   ) {
-    var (:keyframes, :loop) = parse(reader, composition, shapeDataParser);
+    var parameters = CompositionParameters.forComposition(composition);
+    var (:keyframes, :loop) = parse(reader, composition, (valueReader) {
+      var shape = shapeDataParser(valueReader);
+      // The value of a slot has its own reader: lottie-web doesn't process it.
+      if (parameters.hasAbsoluteTangents && identical(valueReader, reader)) {
+        shape.convertAbsoluteTangents();
+      }
+      return shape;
+    });
     return AnimatableShapeValue.fromKeyframes(keyframes, loop: loop);
   }
 
