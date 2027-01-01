@@ -51,10 +51,13 @@ class CompositionParameters {
 
 class LottieComposition {
   static LottieComposition parseJsonBytes(List<int> bytes) {
-    if (bytes.length < 2) {
+    var start = 0;
+    // A UTF-8 byte order mark is not part of the JSON.
+    if (bytes case [0xEF, 0xBB, 0xBF, ...]) start = 3;
+    if (bytes.length - start < 2) {
       throw _tooShortException(bytes);
     }
-    var composition = _parse(bytes);
+    var composition = _parse(bytes, start);
     var parameters = composition._parameters;
     if ((parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) ||
         parameters.hasAbsoluteTangents) {
@@ -62,6 +65,7 @@ class LottieComposition {
       // the file: parse it again with both known from the start.
       composition = _parse(
         bytes,
+        start,
         slots: parameters.slots,
         hasAbsoluteTangents: parameters.hasAbsoluteTangents,
       );
@@ -70,7 +74,8 @@ class LottieComposition {
   }
 
   static LottieComposition _parse(
-    List<int> bytes, {
+    List<int> bytes,
+    int start, {
     Map<String, List<int>> slots = const {},
     bool hasAbsoluteTangents = false,
   }) {
@@ -78,17 +83,22 @@ class LottieComposition {
     composition._parameters
       ..slots = slots
       ..hasAbsoluteTangents = hasAbsoluteTangents;
-    var reader = JsonReader.fromBytes(bytes);
+    var reader = JsonReader.fromBytes(bytes, start);
     try {
       return LottieCompositionParser.parse(composition, reader);
     } catch (e) {
-      if (!reader.isExhausted) rethrow;
       // The first scope is the document: without another one, the animation
       // has not started.
       if (reader.stackSize == 1) {
-        if (e is JsonDataException) rethrow;
-        throw _tooShortException(bytes);
+        if (reader.isExhausted && e is! JsonDataException) {
+          throw _tooShortException(bytes);
+        }
+        throw JsonDataException(
+          'Expected an animation but the content is not a JSON object '
+          '(length: ${bytes.length})',
+        );
       }
+      if (!reader.isExhausted) rethrow;
       throw JsonDataException(
         'The animation is incomplete: its content ends after '
         '${bytes.length} bytes at path ${reader.getPath()}',

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lottie/lottie.dart';
+import 'package:lottie/src/model/content/shape_fill.dart';
 import 'package:lottie/src/parser/moshi/json_reader.dart';
 
 Uint8List _animation({
@@ -37,6 +38,17 @@ Uint8List _zip(Map<String, String> files) {
   }
   return ZipEncoder().encodeBytes(archive);
 }
+
+Color? _fillColor(LottieComposition composition) => composition
+    .layers
+    .single
+    .shapes
+    .whereType<ShapeFill>()
+    .single
+    .color!
+    .keyframes
+    .single
+    .startValue;
 
 Matcher _throwsDataError(String message) => throwsA(
   isA<JsonDataException>().having((e) => e.message, 'message', message),
@@ -262,9 +274,56 @@ void main() {
     }
   });
 
+  test('Explains that the content is not a JSON object', () async {
+    for (var content in [
+      for (var text in [
+        '<!DOCTYPE html><html></html>',
+        '\n  <html></html>',
+        '<?xml version="1.0"?><Error></Error>',
+        'Not found',
+        'not found',
+        '404 Not Found',
+        '[error] not found',
+        '/* comment */ {}',
+        '# comment',
+        ',$_everyToken',
+        '[]',
+        '[$_everyToken]',
+        '"Not found"',
+        'true ',
+        '12345678901234567890',
+        jsonEncode(_everyToken),
+      ])
+        utf8.encode(text),
+      // The start of a PNG, of a JPEG and of an MP4.
+      [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+      [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10],
+      [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70],
+    ]) {
+      var zip = Archive()
+        ..addFile(ArchiveFile.bytes('animation.json', content));
+      for (var (decoder, bytes) in [
+        (LottieComposition.decodeZip, content),
+        (LottieComposition.decodeZip, ZipEncoder().encodeBytes(zip)),
+        (LottieComposition.decodeGZip, GZipEncoder().encodeBytes(content)),
+      ]) {
+        await expectLater(
+          LottieComposition.fromBytes(bytes, decoder: decoder),
+          _throwsDataError(
+            'Expected an animation but the content is not a JSON object '
+            '(length: ${content.length})',
+          ),
+          reason: utf8.decode(content, allowMalformed: true),
+        );
+      }
+    }
+  });
+
   test("Doesn't say that an invalid animation is incomplete", () {
     const lenient =
         'Use JsonReader.setLenient(true) to accept malformed JSON at path';
+    const notObject =
+        'Expected an animation but the content is not a JSON object';
     for (var (valid, invalid, message) in [
       ('"fr":30,', '"fr":30 ', r'Unterminated object at path $.fr'),
       ('"fr":30,', '"fr" 30,', r"Expected ':' at path $.fr"),
@@ -273,13 +332,13 @@ void main() {
       ('"op":60.5', '"op":60.', '$lenient \$.op'),
       ('"nm":"L"', '"nm":"L', r'Unterminated object at path $.layers[0].nm'),
       ('"k":-90}}', '"k":-90}', r'Unterminated object at path $.layers[0].ks'),
-      ('{"v"', '<html>{"v"', '$lenient \$'),
-      ('{"v"', '[{"v"', 'Expected BEGIN_OBJECT but was'),
+      ('{"v"', '<html>{"v"', notObject),
+      ('{"v"', '[{"v"', notObject),
       ('100}}]}]}', '100}}]}]/', '$lenient \$.layers'),
       ('100}}]}]}', r'100}}]}],"nm":"\u"}', r'Invalid escape sequence: \u at'),
       ('100}}]}]}', r'100}}]}],"nm":"\u12"}', r'Invalid escape sequence: \u'),
-      (_everyToken, '12345678901234567890', 'Expected BEGIN_OBJECT but was'),
-      (_everyToken, 'not found', '$lenient \$'),
+      (_everyToken, '12345678901234567890', notObject),
+      (_everyToken, 'not found', notObject),
     ]) {
       expect(_everyToken, contains(valid));
       expect(
@@ -305,6 +364,99 @@ void main() {
     ]);
   });
 
+  group('With a byte order mark,', () {
+    const byteOrderMark = '\uFEFF';
+
+    for (var MapEntry(key: name, value: load) in {
+      'an animation': (String json) =>
+          LottieComposition.fromBytes(utf8.encode(json)),
+      'a gzip': (String json) => LottieComposition.fromBytes(
+        GZipEncoder().encodeBytes(utf8.encode(json)),
+        decoder: LottieComposition.decodeGZip,
+      ),
+      'a zip': (String json) =>
+          LottieComposition.fromBytes(_zip({'animation.json': json})),
+      'a dotLottie': (String json) =>
+          LottieComposition.fromBytes(_zip({'a/animation.json': json})),
+    }.entries) {
+      test('loads $name', () async {
+        for (var json in [
+          _everyToken,
+          // Parsed twice: the slots come after the property that uses them.
+          _everyToken
+              .replaceFirst('"c":{', '"c":{"sid":"color",')
+              .replaceFirst(
+                RegExp(r'}$'),
+                ',"slots":{"color":{"p":{"k":[0,0,1,1]}}}}',
+              ),
+        ]) {
+          var expected = await load(json);
+          var composition = await load('$byteOrderMark$json');
+
+          expect('$composition', '$expected');
+          expect(_fillColor(composition), _fillColor(expected));
+          expect(composition.bounds, expected.bounds);
+          expect(composition.startFrame, expected.startFrame);
+          expect(composition.endFrame, expected.endFrame);
+          expect(composition.frameRate, expected.frameRate);
+          expect(composition.markers.single.name, 'mé');
+          expect(composition.warnings, expected.warnings);
+        }
+      });
+    }
+
+    test('explains that the content is too short', () {
+      for (var content in ['', ' ', '{', '5', '  ', 'null']) {
+        expect(
+          () => LottieComposition.parseJsonBytes(
+            utf8.encode('$byteOrderMark$content'),
+          ),
+          _throwsDataError(
+            'Expected an animation but the content is empty or too short '
+            '(length: ${3 + content.length})',
+          ),
+          reason: '"$content"',
+        );
+      }
+    });
+
+    test('explains that the animation is incomplete, wherever it is cut', () {
+      String error(List<int> bytes) {
+        try {
+          LottieComposition.parseJsonBytes(bytes);
+        } on JsonDataException catch (e) {
+          return e.message;
+        }
+        return 'no error';
+      }
+
+      var bytes = utf8.encode(_everyToken);
+      for (var length = 2; length < bytes.length; length++) {
+        var cut = bytes.sublist(0, length);
+        var expected = error(cut);
+        expect(expected, contains('after $length bytes at path'));
+        expect(
+          error([...utf8.encode(byteOrderMark), ...cut]),
+          expected.replaceFirst('$length bytes', '${length + 3} bytes'),
+        );
+      }
+    });
+
+    test('ignores only the one at the start', () {
+      for (var bytes in [
+        utf8.encode('$byteOrderMark$byteOrderMark$_everyToken'),
+        utf8.encode(' $byteOrderMark$_everyToken'),
+        [0xEF, 0xBB, ...utf8.encode(_everyToken)],
+      ]) {
+        expect(
+          () => LottieComposition.parseJsonBytes(bytes),
+          throwsA(isA<Exception>()),
+          reason: '${bytes.take(6)}',
+        );
+      }
+    });
+  });
+
   group('The errorBuilder receives the error', () {
     var contents = {
       'incomplete animation': _animation().sublist(0, 40),
@@ -312,6 +464,7 @@ void main() {
           .sublist(0, 100),
       'archive without an animation': _zip({'readme.txt': 'text'}),
       'empty content': Uint8List(0),
+      'HTML page': utf8.encode('<!DOCTYPE html><html></html>'),
       'invalid version': _animation(version: '"5.5"'),
       'frame rate of 0': _animation(frameRate: '0'),
       'no duration': _animation(frames: '"ip": 0, "op": 0.01'),
