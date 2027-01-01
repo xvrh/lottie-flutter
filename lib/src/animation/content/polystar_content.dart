@@ -6,7 +6,9 @@ import 'package:vector_math/vector_math_64.dart';
 import '../../lottie_drawable.dart';
 import '../../lottie_property.dart';
 import '../../model/content/polystar_shape.dart';
+import '../../model/content/shape_data.dart';
 import '../../model/content/shape_trim_path.dart';
+import '../../model/cubic_curve_data.dart';
 import '../../model/key_path.dart';
 import '../../model/layer/base_layer.dart';
 import '../../utils/misc.dart';
@@ -16,6 +18,7 @@ import 'compound_trim_path_content.dart';
 import 'content.dart';
 import 'key_path_element_content.dart';
 import 'path_content.dart';
+import 'shape_modifier_content.dart';
 import 'trim_path_content.dart';
 
 class PolystarContent implements PathContent, KeyPathElementContent {
@@ -38,6 +41,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
   final BaseKeyframeAnimation<Object, double>? _innerRoundednessAnimation;
   final BaseKeyframeAnimation<Object, double> _outerRoundednessAnimation;
 
+  final _shapeModifiers = <ShapeModifierContent>[];
   final _trimPaths = CompoundTrimPathContent();
   late Path _trimmedPath = _path;
   bool _isPathValid = false;
@@ -90,6 +94,9 @@ class PolystarContent implements PathContent, KeyPathElementContent {
         var trimPath = content;
         _trimPaths.addTrimPath(trimPath);
         trimPath.addListener(invalidate);
+      } else if (content is ShapeModifierContent) {
+        _shapeModifiers.add(content);
+        content.addUpdateListener(invalidate);
       }
     }
   }
@@ -124,6 +131,43 @@ class PolystarContent implements PathContent, KeyPathElementContent {
 
   @override
   String? get name => _polystarShape.name;
+
+  /// The outline to give to the modifiers, or null when there are none.
+  ShapeData? _startOutline(double x, double y) => _shapeModifiers.isEmpty
+      ? null
+      : ShapeData([], initialPoint: Offset(x, y), closed: true);
+
+  static CubicCurveData _curve(
+    double cp1x,
+    double cp1y,
+    double cp2x,
+    double cp2y,
+    double x,
+    double y,
+  ) => CubicCurveData()
+    ..controlPoint1 = Offset(cp1x, cp1y)
+    ..controlPoint2 = Offset(cp2x, cp2y)
+    ..vertex = Offset(x, y);
+
+  void _applyShapeModifiers(ShapeData outline) {
+    if (outline.curves.isEmpty) return;
+
+    // The sum of the angles misses the first point by a rounding error, and the
+    // modifiers only see a sharp corner there when the points are equal.
+    var last = outline.curves.last;
+    if (last.controlPoint2 == last.vertex) {
+      last.controlPoint2 = outline.initialPoint;
+    }
+    last.vertex = outline.initialPoint;
+
+    var modified = outline;
+    for (var modifier in _shapeModifiers.reversed) {
+      modified = modifier.modifyShape(modified);
+    }
+    if (!identical(modified, outline)) {
+      MiscUtils.getPathFromData(modified, _path);
+    }
+  }
 
   void _createStarPath() {
     var points = _pointsAnimation.value;
@@ -171,6 +215,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
       _path.moveTo(x, y);
       currentAngle += halfAnglePerPoint;
     }
+    var outline = _startOutline(x, y);
 
     // True means the line will go to outer radius. False means inner radius.
     var longSegment = false;
@@ -191,6 +236,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
 
       if (innerRoundedness == 0 && outerRoundedness == 0) {
         _path.lineTo(x, y);
+        outline?.curves.add(_curve(previousX, previousY, x, y, x, y));
       } else {
         var cp1Theta = atan2(previousY, previousX) - pi / 2.0;
         var cp1Dx = cos(cp1Theta);
@@ -227,11 +273,15 @@ class PolystarContent implements PathContent, KeyPathElementContent {
           x,
           y,
         );
+        outline?.curves.add(
+          _curve(previousX - cp1x, previousY - cp1y, x + cp2x, y + cp2y, x, y),
+        );
       }
 
       currentAngle += dTheta;
       longSegment = !longSegment;
     }
+    if (outline != null) _applyShapeModifiers(outline);
 
     var position = _positionAnimation.value;
     _path = _path.shift(position);
@@ -258,6 +308,8 @@ class PolystarContent implements PathContent, KeyPathElementContent {
     y = radius * sin(currentAngle);
     _path.moveTo(x, y);
     currentAngle += anglePerPoint;
+    // A roundness leaves no sharp corner to modify.
+    var outline = roundedness == 0 ? _startOutline(x, y) : null;
 
     var numPoints = points.toDouble();
     for (var i = 0; i < numPoints; i++) {
@@ -317,6 +369,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
           );
         }
       } else {
+        outline?.curves.add(_curve(previousX, previousY, x, y, x, y));
         if (i == numPoints - 1) {
           // When there is a huge stroke, it will flash if the path ends where it starts.
           // The close() call should make the path effectively equivalent.
@@ -328,6 +381,7 @@ class PolystarContent implements PathContent, KeyPathElementContent {
 
       currentAngle += anglePerPoint;
     }
+    if (outline != null) _applyShapeModifiers(outline);
 
     var position = _positionAnimation.value;
     _path = _path.shift(position);
