@@ -18,6 +18,7 @@ ui.StrokeCap lineCapTypeToPaintCap(LineCapType? cap) {
     case LineCapType.round:
       return ui.StrokeCap.round;
     case LineCapType.unknown:
+      return ui.StrokeCap.square;
     case null:
       return ui.StrokeCap.butt;
   }
