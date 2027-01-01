@@ -258,6 +258,473 @@ void main() {
     ], (p) => _isInSpiral(p) && !corner.contains(p));
   });
 
+  group('the shapes of a repeater are combined with all their copies:', () {
+    const d = Rect.fromLTRB(8, 15, 24, 55);
+    const e = Rect.fromLTRB(16, 35, 30, 80);
+    const plate = Rect.fromLTRB(4, 25, 96, 70);
+
+    _Region copies(
+      Rect rect, {
+      int count = 3,
+      double offset = 0,
+      double dx = 30,
+    }) =>
+        (p) => [
+          for (var i = 0; i < count; i++)
+            rect.shift(Offset(dx * (i + offset), 0)),
+        ].any((copy) => copy.contains(p));
+
+    _Region combine(int mode, _Region first, _Region second) => switch (mode) {
+      _subtract => (p) => first(p) && !second(p),
+      _intersect => (p) => first(p) && second(p),
+      _exclude => (p) => first(p) != second(p),
+      _ => (p) => first(p) || second(p),
+    };
+
+    for (var MapEntry(key: mode, value: name) in _modes.entries) {
+      test(name, () async {
+        for (var (count, offset, dx) in [
+          (1, 0.0, 30.0),
+          (1, 1.0, 30.0),
+          (2, 0.5, 30.0),
+          (3, 0.0, 30.0),
+          (3, 0.0, 10.0),
+        ]) {
+          var first = copies(d, count: count, offset: offset, dx: dx);
+          var second = copies(e, count: count, offset: offset, dx: dx);
+          await _expectMerged([
+            _rect(d),
+            _rect(e),
+            _repeat(count, offset: offset, position: Offset(dx, 0)),
+            _mergePaths(mode),
+            _fill,
+          ], combine(mode, first, second));
+        }
+      });
+
+      test('$name, without a copy', () async {
+        var repeated = [_rect(d), _rect(e), _repeat(0)];
+        await _expectMerged([
+          ...repeated,
+          _mergePaths(mode),
+          _fill,
+        ], (p) => false);
+        await _expectMerged([
+          _rect(plate),
+          _group(repeated),
+          _mergePaths(mode),
+          _fill,
+        ], combine(mode, plate.contains, (p) => false));
+      });
+
+      test('$name, with a single shape', () async {
+        await _expectMerged([
+          _rect(d),
+          _repeat(3, position: const Offset(10, 0)),
+          _mergePaths(mode),
+          _fill,
+        ], copies(d, dx: 10));
+      });
+
+      test('$name, next to other shapes', () async {
+        await _expectMerged([
+          _rect(plate),
+          _group([_rect(d), _rect(e), _repeat(3)]),
+          _mergePaths(mode),
+          _fill,
+        ], combine(mode, combine(mode, plate.contains, copies(d)), copies(e)));
+        await _expectMerged([
+          _rect(d),
+          _rect(e),
+          _repeat(3),
+          _rect(plate),
+          _mergePaths(mode),
+          _fill,
+        ], combine(mode, combine(mode, copies(d), copies(e)), plate.contains));
+      });
+    }
+
+    test('in groups', () async {
+      bool region(Offset p) => copies(d)(p) && !copies(e)(p);
+      for (var shapes in [
+        [
+          _group([_rect(d), _rect(e)]),
+          _repeat(3),
+        ],
+        [
+          _group([_rect(d)]),
+          _group([_rect(e)]),
+          _repeat(3),
+        ],
+        [
+          _group([_rect(d), _rect(e), _repeat(3)]),
+        ],
+        [
+          _group([_rect(d), _rect(e), _fill, _repeat(3)]),
+        ],
+      ]) {
+        await _expectMerged([...shapes, _mergePaths(_subtract), _fill], region);
+        await _expectMerged([
+          _group([...shapes, _mergePaths(_subtract)]),
+          _fill,
+        ], region);
+      }
+    });
+
+    test('with the transforms of the groups', () async {
+      var shapes = [
+        _rect(d),
+        _group([_rect(e)], moves: true),
+      ];
+      for (var group in [
+        [...shapes, _repeat(3)],
+        [
+          _group([...shapes, _repeat(3)]),
+        ],
+      ]) {
+        // The second shape moved by 10.
+        await _expectMerged(
+          [...group, _mergePaths(_subtract), _fill],
+          (p) => copies(d)(p) && !copies(e.shift(const Offset(10, 0)))(p),
+          progress: 1,
+        );
+      }
+    });
+
+    test('in nested repeaters', () async {
+      var first = Rect.fromLTRB(d.left, 5, d.right, 35);
+      var second = Rect.fromLTRB(e.left, 25, e.right, 45);
+      _Region grid(Rect rect) =>
+          (p) => copies(rect)(p) || copies(rect.shift(const Offset(0, 50)))(p);
+      for (var (inner, outer) in [
+        (_repeat(3), _repeat(2, position: const Offset(0, 50))),
+        (_repeat(2, position: const Offset(0, 50)), _repeat(3)),
+      ]) {
+        await _expectMerged([
+          _rect(first),
+          _rect(second),
+          inner,
+          outer,
+          _mergePaths(_subtract),
+          _fill,
+        ], (p) => grid(first)(p) && !grid(second)(p));
+      }
+    });
+
+    test('with other merge paths', () async {
+      await _expectMerged([
+        _rect(d),
+        _rect(e),
+        _mergePaths(_subtract),
+        _repeat(3),
+        _rect(plate),
+        _mergePaths(_intersect),
+        _fill,
+      ], (p) => copies(d)(p) && !copies(e)(p) && plate.contains(p));
+      await _expectMerged([
+        _rect(plate),
+        _group([_rect(d), _rect(e), _mergePaths(_intersect), _repeat(3)]),
+        _mergePaths(_subtract),
+        _fill,
+      ], (p) => plate.contains(p) && !(copies(d)(p) && copies(e)(p)));
+      await _expectMerged([
+        _rect(d),
+        _rect(e),
+        _repeat(3),
+        _mergePaths(_subtract),
+        _rect(plate),
+        _mergePaths(_intersect),
+        _fill,
+      ], (p) => copies(d)(p) && !copies(e)(p) && plate.contains(p));
+    });
+
+    test('with the scale and the rotation of the copies', () async {
+      const first = Rect.fromLTRB(4, 4, 46, 36);
+      const second = Rect.fromLTRB(20, 20, 46, 46);
+      Rect half(Rect rect) => Rect.fromLTRB(
+        rect.left / 2,
+        rect.top / 2,
+        rect.right / 2,
+        rect.bottom / 2,
+      ).shift(const Offset(50, 0));
+      await _expectMerged(
+        [
+          _rect(first),
+          _rect(second),
+          _repeat(2, position: const Offset(50, 0), scale: 50),
+          _mergePaths(_subtract),
+          _fill,
+        ],
+        (p) =>
+            (first.contains(p) || half(first).contains(p)) &&
+            !second.contains(p) &&
+            !half(second).contains(p),
+      );
+
+      Offset turn(Offset p) => Offset(100 - p.dy, p.dx);
+      bool anyTurn(Rect rect, Offset p) =>
+          [p, turn(p), turn(turn(p)), turn(turn(turn(p)))].any(rect.contains);
+      await _expectMerged([
+        _rect(first),
+        _rect(second),
+        _repeat(
+          4,
+          position: Offset.zero,
+          anchor: const Offset(50, 50),
+          rotation: 90,
+        ),
+        _mergePaths(_subtract),
+        _fill,
+      ], (p) => anyTurn(first, p) && !anyTurn(second, p));
+    });
+
+    test('at each progress when the repeater is animated', () async {
+      const linear = '"o": {"x": 0, "y": 0}, "i": {"x": 1, "y": 1}';
+      String animated(int from, int to) =>
+          '{"a": 1, "k": [{"t": 0, "s": [$from], $linear}, '
+          '{"t": 10, "s": [$to]}]}';
+      for (var (name, repeater, atEnd) in [
+        (
+          'copies',
+          _repeat(0, animatedCopies: animated(1, 3)),
+          (Rect rect) => copies(rect),
+        ),
+        (
+          'offset',
+          _repeat(1, animatedOffset: animated(0, 2)),
+          (Rect rect) => copies(rect, count: 1, offset: 2),
+        ),
+      ]) {
+        var drawable = LottieDrawable(
+          _composition([
+            _rect(d),
+            _rect(e),
+            repeater,
+            _mergePaths(_subtract),
+            _fill,
+          ]),
+          enableMergePaths: true,
+        )..setProgress(0);
+        _expectRegion(
+          await _render(drawable),
+          (p) => d.contains(p) && !e.contains(p),
+          name,
+        );
+        expect(drawable.setProgress(1), isTrue, reason: name);
+        _expectRegion(
+          await _render(drawable),
+          (p) => atEnd(d)(p) && !atEnd(e)(p),
+          name,
+        );
+      }
+    });
+
+    test('with trim paths', () async {
+      const square = Rect.fromLTRB(4, 4, 44, 44);
+      const hole = Rect.fromLTRB(24, 24, 39, 39);
+      // The first half of a rectangle: its right and bottom sides.
+      _Region half(Rect rect) =>
+          (p) => [p, p - const Offset(50, 0)].any(
+            (p) => rect.contains(p) && p.dx + p.dy > rect.left + rect.bottom,
+          );
+      _Region whole(Rect rect) => copies(rect, count: 2, dx: 50);
+      var repeater = _repeat(2, position: const Offset(50, 0));
+      for (var (shapes, region) in <(List<String>, _Region)>[
+        (
+          [_rect(square), _trim(end: 50), _rect(hole), repeater],
+          (p) => half(square)(p) && !whole(hole)(p),
+        ),
+        (
+          [_rect(square), _rect(hole), _trim(end: 50), repeater],
+          (p) => half(square)(p) && !half(hole)(p),
+        ),
+        (
+          [_rect(square), _rect(hole), repeater, _trim(end: 50)],
+          (p) => half(square)(p) && !half(hole)(p),
+        ),
+        (
+          [
+            _rect(square),
+            _rect(hole),
+            repeater,
+            _trim(end: 100, individually: true),
+          ],
+          whole(square),
+        ),
+      ]) {
+        await _expectMerged([...shapes, _mergePaths(_subtract), _fill], region);
+      }
+    });
+
+    test('unless some are trimmed individually', () async {
+      for (var (hidden, region) in <(bool, _Region)>[
+        (false, (p) => copies(d)(p) || copies(e)(p)),
+        (true, (p) => copies(d)(p) && !copies(e)(p)),
+      ]) {
+        var trim = _trim(end: 100, individually: true, hidden: hidden);
+        for (var shapes in [
+          [_rect(d), _rect(e), trim, _repeat(3)],
+          [
+            _group([_rect(d), _rect(e), trim]),
+            _repeat(3),
+          ],
+          [_rect(d), _rect(e), trim, _repeat(1), _repeat(3)],
+          [
+            _group([_rect(d), _rect(e), _repeat(3), trim]),
+          ],
+          [
+            _group([
+              _group([_rect(d), _rect(e), _repeat(3)]),
+              trim,
+            ]),
+          ],
+        ]) {
+          await _expectMerged([
+            ...shapes,
+            _mergePaths(_subtract),
+            _fill,
+          ], region);
+        }
+
+        await _expectMerged(
+          [
+            _rect(d),
+            _rect(e),
+            trim,
+            _repeat(1),
+            _rect(plate),
+            _repeat(3),
+            _mergePaths(_intersect),
+            _fill,
+          ],
+          hidden
+              ? (p) => copies(d)(p) && copies(e)(p) && copies(plate)(p)
+              : (p) => region(p) || copies(plate)(p),
+        );
+
+        const other = Rect.fromLTRB(8, 82, 30, 95);
+        await _expectMerged(
+          [
+            _group([_rect(d), trim]),
+            _rect(e),
+            _mergePaths(_subtract),
+            _rect(other),
+            _repeat(3),
+            _mergePaths(_intersect),
+            _fill,
+          ],
+          (p) {
+            var first = copies(d)(p) && !copies(e)(p);
+            return !hidden && (first || copies(other)(p));
+          },
+        );
+      }
+    });
+
+    test('when only another shape is trimmed individually', () async {
+      await _expectMerged([
+        _group([
+          _rect(plate),
+          _trim(end: 100, individually: true),
+          _group([_rect(d), _rect(e), _repeat(3)]),
+        ]),
+        _mergePaths(_intersect),
+        _fill,
+      ], (p) => plate.contains(p) && copies(d)(p) && copies(e)(p));
+    });
+
+    test('with a part of a copy', () async {
+      await _expectMerged([
+        _rect(d),
+        _rect(e),
+        _repeat(0, animatedCopies: '{"a": 0, "k": 2.7}'),
+        _mergePaths(_subtract),
+        _fill,
+      ], (p) => copies(d, count: 2)(p) && !copies(e, count: 2)(p));
+    });
+
+    test('without the copies that are not finite', () async {
+      // Half a power of a negative scale.
+      for (var mode in _modes.keys) {
+        await _expectMerged([
+          _rect(d),
+          _rect(e),
+          _repeat(2, offset: 0.5, scale: -100),
+          _mergePaths(mode),
+          _fill,
+        ], (p) => false);
+      }
+    });
+
+    test('with a trim path below the merge paths', () async {
+      // The trim starts with the last copy.
+      await _expectMerged([
+        _rect(d),
+        _repeat(2),
+        _mergePaths(_merge),
+        _trim(end: 50),
+        _fill,
+      ], copies(d, count: 1, offset: 1));
+    });
+
+    test('with the holes of other merge paths', () async {
+      const outer = Rect.fromLTRB(4, 10, 46, 90);
+      const hole = Rect.fromLTRB(14, 30, 36, 70);
+      const other = Rect.fromLTRB(20, 20, 80, 50);
+      await _expectMerged(
+        [
+          _group([
+            _rect(outer),
+            _rect(hole),
+            _mergePaths(_subtract),
+            _repeat(2, position: const Offset(50, 0)),
+          ]),
+          _rect(other),
+          _mergePaths(_intersect),
+          _fill,
+        ],
+        (p) {
+          var frame = copies(outer, count: 2, dx: 50)(p);
+          return frame &&
+              !copies(hole, count: 2, dx: 50)(p) &&
+              other.contains(p);
+        },
+      );
+    });
+
+    test('with holes', () async {
+      const hole = Rect.fromLTRB(12, 25, 20, 45);
+      var merged = [_rect(d), _rect(hole), _repeat(3), _mergePaths(_subtract)];
+      for (var shapes in [
+        [...merged, _fill],
+        [...merged, _gradientFill],
+        [_group(merged), _fill],
+      ]) {
+        await _expectMerged(shapes, (p) => copies(d)(p) && !copies(hole)(p));
+      }
+    });
+
+    test('with a stroke', () async {
+      const first = Rect.fromLTRB(10, 10, 40, 90);
+      const second = Rect.fromLTRB(5, 50, 45, 95);
+      const result = Rect.fromLTRB(10, 10, 40, 50);
+      await _expectMerged(
+        [
+          _rect(first),
+          _rect(second),
+          _repeat(2, position: const Offset(50, 0)),
+          _mergePaths(_subtract),
+          _stroke,
+        ],
+        (p) {
+          var outline = copies(result.inflate(5), count: 2, dx: 50);
+          var inside = copies(result.deflate(5), count: 2, dx: 50);
+          return outline(p) && !inside(p);
+        },
+      );
+    });
+  });
+
   group('the modifiers between the shapes and the merge paths apply:', () {
     for (var MapEntry(key: mode, value: name) in _modes.entries) {
       test('trim paths, $name', () async {
@@ -856,6 +1323,25 @@ bool _isInSpiral(Offset point) =>
 String _mergePaths(int mode, {bool hidden = false}) =>
     '{"ty": "mm", "nm": "Merge", "mm": $mode, "hd": $hidden}';
 
+String _repeat(
+  int count, {
+  double offset = 0,
+  Offset position = const Offset(30, 0),
+  Offset anchor = Offset.zero,
+  double scale = 100,
+  double rotation = 0,
+  String? animatedCopies,
+  String? animatedOffset,
+}) =>
+    '{"ty": "rp", "nm": "Repeater", '
+    '"c": ${animatedCopies ?? '{"a": 0, "k": $count}'}, '
+    '"o": ${animatedOffset ?? '{"a": 0, "k": $offset}'}, '
+    '"m": 1, "tr": {"ty": "tr", '
+    '"p": {"a": 0, "k": [${position.dx}, ${position.dy}]}, '
+    '"a": {"a": 0, "k": [${anchor.dx}, ${anchor.dy}]}, '
+    '"s": {"a": 0, "k": [$scale, $scale]}, "r": {"a": 0, "k": $rotation}, '
+    '"so": {"a": 0, "k": 100}, "eo": {"a": 0, "k": 100}}}';
+
 String _group(
   List<String> items, {
   String name = 'Group',
@@ -887,9 +1373,16 @@ Uint8List _json(List<String> shapes) => utf8.encode('''
 LottieComposition _composition(List<String> shapes) =>
     LottieComposition.parseJsonBytes(_json(shapes));
 
-Future<void> _expectMerged(List<String> shapes, _Region region) async {
+Future<void> _expectMerged(
+  List<String> shapes,
+  _Region region, {
+  double progress = 0,
+}) async {
   _expectRegion(
-    await _render(LottieDrawable(_composition(shapes), enableMergePaths: true)),
+    await _render(
+      LottieDrawable(_composition(shapes), enableMergePaths: true)
+        ..setProgress(progress),
+    ),
     region,
     '$shapes',
   );

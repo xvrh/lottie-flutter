@@ -12,6 +12,7 @@ import '../../model/content/polystar_shape.dart';
 import '../../model/content/rectangle_shape.dart';
 import '../../model/content/shape_group.dart';
 import '../../model/content/shape_path.dart';
+import '../../model/content/shape_trim_path.dart';
 import '../../model/key_path.dart';
 import '../../model/key_path_element.dart';
 import '../../model/layer/base_layer.dart';
@@ -21,7 +22,10 @@ import '../keyframe/transform_keyframe_animation.dart';
 import 'content.dart';
 import 'drawing_content.dart';
 import 'greedy_content.dart';
+import 'merge_paths_content.dart';
 import 'path_content.dart';
+import 'repeater_content.dart';
+import 'trim_path_content.dart';
 
 class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
   final Paint _offScreenPaint = Paint();
@@ -146,6 +150,24 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
     }
     return _pathContents!;
   }
+
+  bool get hasIndividualTrimPaths => _contents.any(
+    (content) => switch (content) {
+      ContentGroup() => content.hasIndividualTrimPaths,
+      RepeaterContent() => content.hasIndividualTrimPaths,
+      MergePathsContent() => content.hasIndividualTrimPaths,
+      _ => _isIndividualTrimPath(content),
+    },
+  );
+
+  /// Whether an individual trim path of this group applies to [content].
+  bool isTrimmedIndividually(PathContent content) =>
+      _contents.skip(_contents.indexOf(content)).any(_isIndividualTrimPath);
+
+  static bool _isIndividualTrimPath(Content content) =>
+      content is TrimPathContent &&
+      content.type == ShapeTrimPathType.individually &&
+      !content.hidden;
 
   Matrix4 getTransformationMatrix() {
     if (_transformAnimation != null) {
