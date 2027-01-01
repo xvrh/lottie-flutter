@@ -47,26 +47,30 @@ class CompositionParameters {
 
 class LottieComposition {
   static LottieComposition parseJsonBytes(List<int> bytes) {
-    if (bytes.length < 2) {
+    var start = 0;
+    // A UTF-8 byte order mark is not part of the JSON.
+    if (bytes case [0xEF, 0xBB, 0xBF, ...]) start = 3;
+    if (bytes.length - start < 2) {
       throw _tooShortException(bytes);
     }
-    var composition = _parse(bytes);
+    var composition = _parse(bytes, start);
     var parameters = composition._parameters;
     if (parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) {
       // The slots come after properties that use them in the file: parse it
       // again with the slots known from the start.
-      composition = _parse(bytes, slots: parameters.slots);
+      composition = _parse(bytes, start, slots: parameters.slots);
     }
     return composition;
   }
 
   static LottieComposition _parse(
-    List<int> bytes, {
+    List<int> bytes,
+    int start, {
     Map<String, List<int>> slots = const {},
   }) {
     var composition = LottieComposition._();
     composition._parameters.slots = slots;
-    var reader = JsonReader.fromBytes(bytes);
+    var reader = JsonReader.fromBytes(bytes, start);
     try {
       return LottieCompositionParser.parse(composition, reader);
     } catch (e) {
