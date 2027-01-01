@@ -43,6 +43,9 @@ class Layer {
 
   /// Whether the layer is the matte of another one (`td`).
   final bool isMatte;
+
+  /// The [id] of the matte (`tp`), or null if it is the layer above.
+  final double? matteId;
   final AnimatableDoubleValue? timeRemapping;
   final bool isHidden;
   final BlurEffect? blurEffect;
@@ -80,6 +83,7 @@ class Layer {
     required this.inOutKeyframes,
     required this.matteType,
     this.isMatte = false,
+    this.matteId,
     this.timeRemapping,
     required this.isHidden,
     this.blurEffect,

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:math';
 
 class Buffer {
-  Buffer(this.buffer);
+  Buffer(this.buffer, [this._start = 0]);
 
   final List<int> buffer;
-  int _start = 0, _size = 0;
+  int _start, _size = 0;
   int get size => _size;
 
   /// The index in [buffer] of the next byte to read.

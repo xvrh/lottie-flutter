@@ -12,7 +12,6 @@ class RepeaterParser {
     'c',
     'o',
     'tr',
-    'hd',
   ]);
 
   RepeaterParser._();
@@ -22,7 +21,6 @@ class RepeaterParser {
     AnimatableDoubleValue? copies;
     AnimatableDoubleValue? offset;
     AnimatableTransform? transform;
-    var hidden = false;
 
     while (reader.hasNext()) {
       switch (reader.selectName(_names)) {
@@ -38,8 +36,6 @@ class RepeaterParser {
           } else {
             transform = AnimatableTransformParser.parse(reader, composition);
           }
-        case 4:
-          hidden = reader.nextBoolean();
         default:
           reader.skipValue();
       }
@@ -50,7 +46,6 @@ class RepeaterParser {
       copies: copies!,
       offset: offset!,
       transform: transform ?? AnimatableTransform(),
-      hidden: hidden,
     );
   }
 }

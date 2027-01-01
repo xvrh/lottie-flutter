@@ -171,9 +171,10 @@ abstract class JsonReader {
   /// Whether a read needed more bytes than the source has.
   bool get isExhausted;
 
-  /// Returns a new instance that reads UTF-8 encoded JSON from {@code source}.
-  static JsonReader fromBytes(List<int> source) {
-    return JsonUtf8Reader(Buffer(source));
+  /// Returns a new instance that reads UTF-8 encoded JSON from {@code source},
+  /// from the byte at {@code start}.
+  static JsonReader fromBytes(List<int> source, [int start = 0]) {
+    return JsonUtf8Reader(Buffer(source, start));
   }
 
   static List<T> _copyOf<T>(List<T> source, int newSize, T fill) {

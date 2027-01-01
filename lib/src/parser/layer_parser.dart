@@ -54,6 +54,7 @@ class LayerParser {
     'ao', // 23
     'bm', // 24
     'td', // 25
+    'tp', // 26
   ]);
 
   static Layer parse(LottieComposition composition) {
@@ -117,6 +118,7 @@ class LayerParser {
 
     var matteType = MatteType.none;
     var isMatte = false;
+    double? matteId;
     BlendMode? blendMode;
     AnimatableTransform? transform;
     AnimatableTextFrame? text;
@@ -309,6 +311,12 @@ class LayerParser {
           } else {
             reader.skipValue();
           }
+        case 26:
+          if (reader.peek() == Token.number) {
+            matteId = reader.nextDouble();
+          } else {
+            reader.skipValue();
+          }
         default:
           reader.skipName();
           reader.skipValue();
@@ -381,6 +389,7 @@ class LayerParser {
       inOutKeyframes: inOutKeyframes,
       matteType: matteType,
       isMatte: isMatte,
+      matteId: matteId,
       timeRemapping: timeRemapping,
       isHidden: hidden,
       blurEffect: blurEffect,

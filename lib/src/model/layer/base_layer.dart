@@ -272,8 +272,9 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       shadow == null ? 0 : layerModel.fillsBeforeShadow,
       _fills.length,
     );
-    if ((hasEffect || fill != null) && alpha == 0) {
-      // The offscreen buffers of the effects would show nothing.
+    if ((hasEffect || fill != null) && alpha == 0 ||
+        hasMatteOnThisLayer() && parentAlpha == 0) {
+      // The offscreen buffers of the effects and the matte would show nothing.
       _recordRenderTime(L.endSection(_drawTraceName));
       return;
     }
@@ -360,22 +361,12 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
         // the blur can spread through the matte shape.
         _drawLayerEffects(canvas, contentBounds, blur, shadow, alpha: 255);
         if (hasMatteOnThisLayer()) {
-          _applyMatte(
-            canvas,
-            bounds,
-            matteAlpha: parentAlpha,
-            parentMatrix: parentMatrix,
-          );
+          _applyMatte(canvas, bounds, parentMatrix: parentMatrix);
         }
       } else {
         _drawContentAndMasks(canvas, contentBounds, alpha: alpha);
         if (hasMatteOnThisLayer()) {
-          _applyMatte(
-            canvas,
-            contentBounds,
-            matteAlpha: parentAlpha,
-            parentMatrix: parentMatrix,
-          );
+          _applyMatte(canvas, contentBounds, parentMatrix: parentMatrix);
         }
       }
 
@@ -400,7 +391,6 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   void _applyMatte(
     Canvas canvas,
     Rect bounds, {
-    required int matteAlpha,
     required Matrix4 parentMatrix,
   }) {
     L.beginSection('Layer#drawMatte');
@@ -408,7 +398,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     canvas.saveLayer(bounds, _mattePaint);
     L.endSection('Layer#saveLayer');
     _clearCanvas(canvas, bounds);
-    _matteLayer!.draw(canvas, parentMatrix, parentAlpha: matteAlpha);
+    _matteLayer!.draw(canvas, parentMatrix, parentAlpha: 255);
     L.beginSection('Layer#restoreLayer');
     canvas.restore();
     L.endSection('Layer#restoreLayer');

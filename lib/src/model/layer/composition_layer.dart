@@ -24,9 +24,9 @@ class CompositionLayer extends BaseLayer {
   LottieValueCallback<double>? _timeRemapCallback;
   final List<BaseLayer> _layers = <BaseLayer>[];
 
-  /// The mattes of the unsupported layers: they are not drawn, but can be the
-  /// parent of another layer.
-  final Set<BaseLayer> _unusedMattes = {};
+  /// The mattes that no layer uses: they are not drawn, but can be the parent of
+  /// another layer.
+  final Set<Layer> _unusedMattes = {};
   final Paint _layerPaint = Paint();
 
   /// The rectangle of the canvas that the layers were last clipped to.
@@ -56,21 +56,13 @@ class CompositionLayer extends BaseLayer {
     var layerMap = <int, BaseLayer>{};
 
     BaseLayer? mattedLayer;
-    var unusedMatteCount = 0;
     for (var i = layerModels.length - 1; i >= 0; i--) {
       var lm = layerModels[i];
       var layer = BaseLayer.forModel(lm, lottieDrawable, composition);
       if (layer == null) {
         if (lm.isMatte) {
-          if (mattedLayer != null) {
-            // The matte can't be drawn: the layer that uses it has none.
-            mattedLayer = null;
-          } else if (unusedMatteCount > 0) {
-            unusedMatteCount--;
-          }
-        }
-        if (lm.matteType != MatteType.none) {
-          unusedMatteCount++;
+          // The matte can't be drawn: the layer that uses it has none.
+          mattedLayer = null;
         }
         continue;
       }
@@ -78,12 +70,9 @@ class CompositionLayer extends BaseLayer {
       if (mattedLayer != null) {
         mattedLayer.setMatteLayer(layer);
         mattedLayer = null;
-      } else if (unusedMatteCount > 0 && lm.isMatte) {
+      } else if (lm.isMatte && !_isMatteUsed(layerModels, i)) {
         _layers.insert(0, layer);
-        _unusedMattes.add(layer);
-        if (lm.matteType == MatteType.none) {
-          unusedMatteCount--;
-        }
+        _unusedMattes.add(lm);
       } else {
         _layers.insert(0, layer);
         switch (lm.matteType) {
@@ -138,6 +127,22 @@ class CompositionLayer extends BaseLayer {
     }
   }
 
+  /// Whether a supported layer has the layer at [index] as its matte, even if it
+  /// is drawn without it, e.g. because luma mattes are not supported.
+  bool _isMatteUsed(List<Layer> layerModels, int index) {
+    for (var (i, lm) in layerModels.indexed) {
+      if (lm.matteType != MatteType.none &&
+          lm.layerType != LayerType.unknown &&
+          !_unusedMattes.contains(lm) &&
+          (lm.matteId == null
+              ? i == index + 1
+              : lm.matteId == layerModels[index].id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   void drawLayer(
     Canvas canvas,
@@ -167,7 +172,7 @@ class CompositionLayer extends BaseLayer {
       }
 
       var layer = _layers[i];
-      if (_unusedMattes.contains(layer)) {
+      if (_unusedMattes.contains(layer.layerModel)) {
         continue;
       }
       layer.draw(canvas, parentMatrix, parentAlpha: childAlpha);
