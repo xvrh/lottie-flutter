@@ -32,6 +32,7 @@ class LottieCompositionParser {
     JsonReader reader,
   ) {
     var parameters = CompositionParameters.forComposition(composition);
+    var hasOldCharacters = false;
 
     reader.beginObject();
     while (reader.hasNext()) {
@@ -65,6 +66,15 @@ class LottieCompositionParser {
             )) {
               composition.addWarning('Lottie only supports bodymovin >= 4.4.0');
             }
+            // The same limit as lottie-web.
+            hasOldCharacters = !MiscUtils.isAtLeastVersion(
+              majorVersion,
+              minorVersion,
+              patchVersion,
+              4,
+              7,
+              99,
+            );
           } else {
             throw JsonDataException(
               'Expected a version like 5.5.7 but was "$version" '
@@ -97,6 +107,12 @@ class LottieCompositionParser {
           reader.skipName();
           reader.skipValue();
       }
+    }
+    // Only now, as the version can come after the characters.
+    if (hasOldCharacters) {
+      parameters.characters.values.forEach(
+        FontCharacterParser.convertOldCharacter,
+      );
     }
     if (parameters.startFrame == parameters.endFrame) {
       throw JsonDataException(

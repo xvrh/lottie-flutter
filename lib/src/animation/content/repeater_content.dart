@@ -84,7 +84,8 @@ class RepeaterContent
       'Repeater',
       newContents,
       null,
-      hidden: _repeater.hidden,
+      // Like lottie-web, a hidden repeater (`hd`) still draws all its copies.
+      hidden: false,
     );
   }
 
