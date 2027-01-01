@@ -54,13 +54,21 @@ class TextLayer extends BaseLayer {
 
   BaseKeyframeAnimation<int, int>? _opacityAnimation;
 
-  BaseKeyframeAnimation<int, int>? _textRangeStartAnimation;
+  BaseKeyframeAnimation<Offset, Offset>? _positionAnimation;
 
-  BaseKeyframeAnimation<int, int>? _textRangeEndAnimation;
+  BaseKeyframeAnimation<num, num>? _textRangeStartAnimation;
 
-  BaseKeyframeAnimation<int, int>? _textRangeOffsetAnimation;
+  BaseKeyframeAnimation<num, num>? _textRangeEndAnimation;
+
+  BaseKeyframeAnimation<num, num>? _textRangeOffsetAnimation;
 
   TextRangeUnits _textRangeUnits = TextRangeUnits.charIndex;
+
+  bool _textRangeExcludesSpaces = false;
+
+  /// The result of [_getRangeIndexes] for the text being drawn, if its range
+  /// has a start but no end.
+  List<int>? _openRangeIndexes;
 
   TextLayer(LottieDrawable lottieDrawable, Layer layerModel)
     : _composition = layerModel.composition,
@@ -101,6 +109,12 @@ class TextLayer extends BaseLayer {
       addAnimation(_opacityAnimation);
     }
 
+    if (textStyle != null && textStyle.position != null) {
+      _positionAnimation = textStyle.position!.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(_positionAnimation);
+    }
+
     var rangeSelector = textProperties?.rangeSelector;
     if (rangeSelector != null && rangeSelector.start != null) {
       _textRangeStartAnimation = rangeSelector.start!.createAnimation()
@@ -122,6 +136,7 @@ class TextLayer extends BaseLayer {
 
     if (rangeSelector != null) {
       _textRangeUnits = rangeSelector.units;
+      _textRangeExcludesSpaces = rangeSelector.excludesSpaces;
     }
   }
 
@@ -222,24 +237,26 @@ class TextLayer extends BaseLayer {
 
   bool _isIndexInRangeSelection(int indexInDocument) {
     var textLength = _textAnimation.value.text.length;
+    var openRangeIndexes = _openRangeIndexes;
+    if (openRangeIndexes != null) {
+      indexInDocument = openRangeIndexes[indexInDocument];
+      textLength = openRangeIndexes.last;
+    }
     var textRangeStartAnimation = _textRangeStartAnimation;
-    var textRangeEndAnimation = _textRangeEndAnimation;
-    if (textRangeStartAnimation != null && textRangeEndAnimation != null) {
+    if (textRangeStartAnimation != null) {
+      var start = textRangeStartAnimation.value.round();
+      var end =
+          _textRangeEndAnimation?.value.round() ??
+          (_textRangeUnits == TextRangeUnits.percent ? 100 : textLength);
       // After Effects supports reversed text ranges where the start index is greater than
       // the end index. For the purposes of determining if the given index is inside of the
       // range, we take the start as the smaller value.
-      var rangeStart = math.min(
-        textRangeStartAnimation.value,
-        textRangeEndAnimation.value,
-      );
-      var rangeEnd = math.max(
-        textRangeStartAnimation.value,
-        textRangeEndAnimation.value,
-      );
+      var rangeStart = math.min(start, end);
+      var rangeEnd = math.max(start, end);
 
       var textRangeOffsetAnimation = _textRangeOffsetAnimation;
       if (textRangeOffsetAnimation != null) {
-        var offset = textRangeOffsetAnimation.value;
+        var offset = textRangeOffsetAnimation.value.round();
         rangeStart += offset;
         rangeEnd += offset;
       }
@@ -253,6 +270,58 @@ class TextLayer extends BaseLayer {
       }
     }
     return true;
+  }
+
+  /// The index of each of the characters of [lines] in the range, like in
+  /// lottie-web, followed by their number.
+  List<int> _getRangeIndexes(Iterable<Characters> lines) {
+    var indexes = [0];
+    for (var line in lines) {
+      for (var character in line) {
+        var isCounted = character != ' ' || !_textRangeExcludesSpaces;
+        indexes.add(indexes.last + (isCounted ? 1 : 0));
+      }
+    }
+    return indexes;
+  }
+
+  void _updateOpenRangeIndexes(Iterable<Characters> lines) {
+    _openRangeIndexes =
+        _textRangeStartAnimation != null && _textRangeEndAnimation == null
+        ? _getRangeIndexes(lines)
+        : null;
+  }
+
+  /// How far the animator moves each of the characters of [lines], or null if
+  /// it has no position.
+  ///
+  /// A character moves in proportion to the part of it that is inside of the
+  /// range, like in lottie-web.
+  List<Offset>? _getCharacterOffsets(List<_TextLine> lines) {
+    var position = _positionAnimation?.value;
+    if (position == null) {
+      return null;
+    }
+
+    var indexes =
+        _openRangeIndexes ?? _getRangeIndexes(lines.map((line) => line.text));
+    var length = indexes.last;
+
+    var isPercent = _textRangeUnits == TextRangeUnits.percent;
+    var start = _textRangeStartAnimation?.value ?? 0.0;
+    var end = _textRangeEndAnimation?.value ?? (isPercent ? 100.0 : length);
+    var offset = _textRangeOffsetAnimation?.value ?? 0.0;
+    var unit = isPercent ? length / 100 : 1.0;
+    var rangeStart = (math.min(start, end) + offset) * unit;
+    var rangeEnd = (math.max(start, end) + offset) * unit;
+
+    return [
+      for (var index in indexes)
+        position *
+            (math.min(rangeEnd, index + 1.0) -
+                    math.max(rangeStart, index.toDouble()))
+                .clamp(0.0, 1.0),
+    ];
   }
 
   void _drawTextWithGlyphs(
@@ -275,9 +344,6 @@ class TextLayer extends BaseLayer {
 
     var text = documentData.text;
 
-    // Split full text in multiple lines
-    var textLines = _getTextLines(text);
-    var textLineCount = textLines.length;
     // Add tracking
     var tracking = documentData.tracking / 10;
     if (_trackingCallbackAnimation?.valueCallback?.isSet ?? false) {
@@ -285,38 +351,37 @@ class TextLayer extends BaseLayer {
     } else if (_trackingAnimation != null) {
       tracking += _trackingAnimation!.value;
     }
-    var lineIndex = -1;
-    for (var i = 0; i < textLineCount; i++) {
-      var textLine = textLines[i];
-      var boxWidth = documentData.boxSize?.dx ?? 0.0;
-      var lines = _splitGlyphTextIntoLines(
-        textLine,
-        boxWidth,
+    var lines = _getWrappedLines(
+      text,
+      documentData,
+      font,
+      fontScale,
+      tracking,
+      null,
+    );
+    _updateOpenRangeIndexes(lines.map((line) => line.text));
+    var offsets = _getCharacterOffsets(lines);
+    var characterIndexAtStartOfLine = 0;
+    for (var (lineIndex, line) in lines.indexed) {
+      canvas.save();
+
+      _offsetCanvas(canvas, documentData, lineIndex, line.width);
+      _drawGlyphTextLine(
+        line.text,
+        documentData,
         font,
+        canvas,
+        parentScale,
         fontScale,
         tracking,
-        null,
+        characterIndexAtStartOfLine,
+        offsets,
+        parentAlpha,
       );
-      for (var j = 0; j < lines.length; j++) {
-        var line = lines[j];
-        lineIndex++;
 
-        canvas.save();
+      characterIndexAtStartOfLine += line.text.length;
 
-        _offsetCanvas(canvas, documentData, lineIndex, line.width);
-        _drawGlyphTextLine(
-          line.text,
-          documentData,
-          font,
-          canvas,
-          parentScale,
-          fontScale,
-          tracking,
-          parentAlpha,
-        );
-
-        canvas.restore();
-      }
+      canvas.restore();
     }
   }
 
@@ -328,6 +393,8 @@ class TextLayer extends BaseLayer {
     double parentScale,
     double fontScale,
     double tracking,
+    int characterIndexAtStartOfLine,
+    List<Offset>? offsets,
     int parentAlpha,
   ) {
     var index = 0;
@@ -344,7 +411,8 @@ class TextLayer extends BaseLayer {
         fontScale,
         documentData,
         canvas,
-        index,
+        _openRangeIndexes == null ? index : characterIndexAtStartOfLine + index,
+        offsets?[characterIndexAtStartOfLine + index] ?? Offset.zero,
         parentAlpha,
       );
       var tx = character.width * fontScale + tracking;
@@ -407,43 +475,35 @@ class TextLayer extends BaseLayer {
       return;
     }
 
-    // Split full text in multiple lines
-    var textLines = _getTextLines(text);
-    var textLineCount = textLines.length;
-    var lineIndex = -1;
+    var lines = _getWrappedLines(
+      text,
+      documentData,
+      font,
+      0.0,
+      tracking,
+      textStyle,
+    );
+    _updateOpenRangeIndexes(lines.map((line) => line.text));
+    var offsets = _getCharacterOffsets(lines);
     var characterIndexAtStartOfLine = 0;
-    for (var i = 0; i < textLineCount; i++) {
-      var textLine = textLines[i];
-      var boxWidth = documentData.boxSize?.dx ?? 0.0;
-      var lines = _splitGlyphTextIntoLines(
-        textLine,
-        boxWidth,
-        font,
-        0.0,
-        tracking,
+    for (var (lineIndex, line) in lines.indexed) {
+      canvas.save();
+
+      _offsetCanvas(canvas, documentData, lineIndex, line.width);
+      _drawFontTextLine(
+        line.text,
         textStyle,
+        documentData,
+        canvas,
+        tracking,
+        characterIndexAtStartOfLine,
+        offsets,
+        parentAlpha,
       );
-      for (var j = 0; j < lines.length; j++) {
-        var line = lines[j];
-        lineIndex++;
 
-        canvas.save();
+      characterIndexAtStartOfLine += line.text.length;
 
-        _offsetCanvas(canvas, documentData, lineIndex, line.width);
-        _drawFontTextLine(
-          line.text,
-          textStyle,
-          documentData,
-          canvas,
-          tracking,
-          characterIndexAtStartOfLine,
-          parentAlpha,
-        );
-
-        characterIndexAtStartOfLine += line.text.length;
-
-        canvas.restore();
-      }
+      canvas.restore();
     }
   }
 
@@ -466,6 +526,7 @@ class TextLayer extends BaseLayer {
     }
     var delegates = lottieDrawable.delegates;
 
+    _updateOpenRangeIndexes(_getTextLines(text));
     var graphemes = <_Grapheme>[];
     var index = 0;
     var offset = 0;
@@ -647,6 +708,32 @@ class TextLayer extends BaseLayer {
     return textLinesArray.map((l) => l.characters).toList();
   }
 
+  /// Splits [text] at its line breaks, and wraps the lines in the box of
+  /// [documentData] if it has one.
+  List<_TextLine> _getWrappedLines(
+    String text,
+    DocumentData documentData,
+    Font font,
+    double fontScale,
+    double tracking,
+    TextStyle? textStyle,
+  ) {
+    var boxWidth = documentData.boxSize?.dx ?? 0.0;
+    return [
+      for (var textLine in _getTextLines(text))
+        // Copied, because the elements are reused for the next line.
+        for (var subLine in _splitGlyphTextIntoLines(
+          textLine,
+          boxWidth,
+          font,
+          fontScale,
+          tracking,
+          textStyle,
+        ))
+          (text: subLine.text, width: subLine.width),
+    ];
+  }
+
   /// [characterIndexAtStartOfLine] is the index within the overall document of the character
   /// at the start of the line.
   void _drawFontTextLine(
@@ -656,6 +743,7 @@ class TextLayer extends BaseLayer {
     Canvas canvas,
     double tracking,
     int characterIndexAtStartOfLine,
+    List<Offset>? offsets,
     int parentAlpha,
   ) {
     var index = 0;
@@ -667,6 +755,7 @@ class TextLayer extends BaseLayer {
         documentData,
         canvas,
         characterIndexAtStartOfLine + index,
+        offsets?[characterIndexAtStartOfLine + index] ?? Offset.zero,
         parentAlpha,
       );
       var textPainter = TextPainter(
@@ -789,6 +878,7 @@ class TextLayer extends BaseLayer {
     DocumentData documentData,
     Canvas canvas,
     int indexInDocument,
+    Offset offset,
     int parentAlpha,
   ) {
     _configurePaint(documentData, parentAlpha, indexInDocument);
@@ -796,7 +886,12 @@ class TextLayer extends BaseLayer {
     for (var j = 0; j < contentGroups.length; j++) {
       var path = contentGroups[j].getPath();
       _matrix.reset();
-      _matrix.translateByDouble(0.0, -documentData.baselineShift, 0, 1);
+      _matrix.translateByDouble(
+        offset.dx,
+        offset.dy - documentData.baselineShift,
+        0,
+        1,
+      );
       _matrix.scaleByDouble(fontScale, fontScale, fontScale, 1);
       path = path.transform(_matrix.storage);
       if (documentData.strokeOverFill) {
@@ -825,15 +920,16 @@ class TextLayer extends BaseLayer {
     DocumentData documentData,
     Canvas canvas,
     int indexInDocument,
+    Offset offset,
     int parentAlpha,
   ) {
     _configurePaint(documentData, parentAlpha, indexInDocument);
     if (documentData.strokeOverFill) {
-      _drawCharacter(character, textStyle, _fillPaint, canvas);
-      _drawCharacter(character, textStyle, _strokePaint, canvas);
+      _drawCharacter(character, textStyle, _fillPaint, canvas, offset);
+      _drawCharacter(character, textStyle, _strokePaint, canvas, offset);
     } else {
-      _drawCharacter(character, textStyle, _strokePaint, canvas);
-      _drawCharacter(character, textStyle, _fillPaint, canvas);
+      _drawCharacter(character, textStyle, _strokePaint, canvas, offset);
+      _drawCharacter(character, textStyle, _fillPaint, canvas, offset);
     }
   }
 
@@ -842,6 +938,7 @@ class TextLayer extends BaseLayer {
     TextStyle textStyle,
     Paint paint,
     Canvas canvas,
+    Offset offset,
   ) {
     if (paint.color.a == 0) {
       return;
@@ -857,7 +954,7 @@ class TextLayer extends BaseLayer {
       textDirection: _textDirection,
     );
     painter.layout();
-    painter.paint(canvas, Offset(0, -textStyle.fontSize!));
+    painter.paint(canvas, offset.translate(0, -textStyle.fontSize!));
   }
 
   List<ContentGroup> _getContentsForCharacter(FontCharacter character) {
@@ -974,6 +1071,8 @@ typedef _ParagraphRun = ({
   Color color,
   double width,
 });
+
+typedef _TextLine = ({Characters text, double width});
 
 class _TextSubLine {
   Characters text = Characters.empty;
