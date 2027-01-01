@@ -82,9 +82,7 @@ class FillContent implements DrawingContent, KeyPathElementContent {
                 255)
             .round();
     paint.setAlpha(alpha.clamp(0, 255));
-    if (lottieDrawable.antiAliasingSuggested) {
-      paint.isAntiAlias = true;
-    }
+    paint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
 
     if (_colorFilterAnimation != null) {
       paint.colorFilter = _colorFilterAnimation!.value;

@@ -475,6 +475,8 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   });
 
   void _applyMasks(Canvas canvas, Rect bounds, Matrix4 matrix) {
+    _contentPaint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
+    _dstOutPaint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
     L.beginSection('Layer#saveLayer');
     canvas.saveLayer(bounds, _dstInPaint);
     //TODO(xha): check if needed

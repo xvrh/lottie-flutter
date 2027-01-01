@@ -27,6 +27,7 @@ class ImageLayer extends BaseLayer {
     }
 
     paint.filterQuality = lottieDrawable.filterQuality ?? FilterQuality.low;
+    paint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
     paint.setAlpha(parentAlpha);
     if (_colorFilterAnimation != null) {
       paint.colorFilter = _colorFilterAnimation!.value;

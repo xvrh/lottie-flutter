@@ -113,9 +113,7 @@ class GradientFillContent implements DrawingContent, KeyPathElementContent {
                 255)
             .round();
     _paint.setAlpha(alpha.clamp(0, 255));
-    if (lottieDrawable.antiAliasingSuggested) {
-      _paint.isAntiAlias = true;
-    }
+    _paint.isAntiAlias = lottieDrawable.antiAliasingSuggested;
 
     canvas.save();
     canvas.transform(parentMatrix.storage);
