@@ -27,6 +27,22 @@ void main() {
     expect(await _render(old), await _render(current));
   });
 
+  // lottie-web leaves the old glyphs as they are when it processes a file.
+  for (var flaggedFirst in [true, false]) {
+    test('Old glyphs are converted once in a processed file, flagged at the '
+        '${flaggedFirst ? 'start' : 'end'}', () async {
+      var old = {
+        if (flaggedFirst) '__complete': true,
+        ..._animation('4.7.1', _oldGlyphs),
+        if (!flaggedFirst) '__complete': true,
+      };
+      var current = _animation('4.8.0', _currentGlyphs);
+
+      expect(_outlines(old), _outlines(current));
+      expect(await _render(old), await _render(current));
+    });
+  }
+
   for (var version in ['4.7.99', '4.8.0', '4.10.0', '5.0.0', '5.12.2', null]) {
     test('The glyphs of a file of version $version stay as they are', () {
       expect(_outlines(_animation(version, _currentGlyphs)), {

@@ -117,9 +117,13 @@ class LottieCompositionParser {
     }
     // Only now, as the version can come after the characters.
     if (hasOldCharacters) {
-      parameters.characters.values.forEach(
-        FontCharacterParser.convertOldCharacter,
-      );
+      for (var character in parameters.characters.values) {
+        FontCharacterParser.convertOldCharacter(
+          character,
+          // The tangents of the whole file were converted when they were read.
+          hasRelativeTangents: parameters.hasAbsoluteTangents,
+        );
+      }
     }
     if (parameters.startFrame == parameters.endFrame) {
       throw JsonDataException(
