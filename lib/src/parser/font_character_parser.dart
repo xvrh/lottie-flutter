@@ -1,5 +1,6 @@
 import '../composition.dart';
 import '../model/content/shape_group.dart';
+import '../model/content/shape_path.dart';
 import '../model/font_character.dart';
 import 'content_model_parser.dart';
 import 'moshi/json_reader.dart';
@@ -72,5 +73,18 @@ class FontCharacterParser {
       style: style ?? '',
       fontFamily: fontFamily ?? '',
     );
+  }
+
+  /// Before 4.8.0, Bodymovin exported each character twice, side by side, and
+  /// the tangents of the first one were absolute.
+  static void convertOldCharacter(FontCharacter character) {
+    var shapes = character.shapes;
+    if (shapes.isEmpty) return;
+    shapes.removeRange(1, shapes.length);
+    for (var path in shapes.first.items.whereType<ShapePath>()) {
+      for (var keyframe in path.shapePath.keyframes) {
+        keyframe.startValue?.convertAbsoluteTangents();
+      }
+    }
   }
 }
