@@ -23,6 +23,17 @@ class ShapeData {
     return _initialPoint;
   }
 
+  /// Corrects the control points of a shape whose tangents are absolute in the
+  /// file, instead of relative to their vertex.
+  void convertAbsoluteTangents() {
+    var previousVertex = initialPoint;
+    for (var curve in curves) {
+      curve.controlPoint1 -= previousVertex;
+      curve.controlPoint2 -= curve.vertex;
+      previousVertex = curve.vertex;
+    }
+  }
+
   void interpolateBetween(
     ShapeData shapeData1,
     ShapeData shapeData2,

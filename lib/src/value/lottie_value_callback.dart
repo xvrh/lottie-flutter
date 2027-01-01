@@ -23,6 +23,9 @@ class LottieValueCallback<T> {
   /// Whether the values come from a [callback] of the user.
   bool get isUserCallback => callback != null && !isRelative;
 
+  /// Whether this gives a value: it no longer does once its delegate is removed.
+  bool get isSet => _value != null || callback != null;
+
   /// Override this if you haven't set a static value in the constructor or with setValue.
   ///
   /// Return null to resort to the default value.
