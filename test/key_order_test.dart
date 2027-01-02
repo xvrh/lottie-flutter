@@ -406,6 +406,14 @@ void main() {
         '$_rect,{"it":[$_rect],$_color,"ty":"fl"}',
       ),
       (
+        'that is not a group ignores items that are not a list',
+        '$_rect,{"it":null,$_color,"ty":"fl"}',
+      ),
+      (
+        'that is not a group ignores items that are not objects',
+        '$_rect,{"it":[null,1],$_color,"ty":"fl"}',
+      ),
+      (
         'with a color before and after its type has the last one',
         '$_rect,{"c":{"k":[0,0,1,1]},"ty":"fl",$_color}',
       ),
