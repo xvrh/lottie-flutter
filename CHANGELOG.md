@@ -24,6 +24,7 @@
 - Fix a track matte that no layer uses being drawn as a normal layer
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix Rounded Corners (`rd`) having no effect on a star or a polygon: its sharp corners are now rounded, like in lottie-web, so an animation that has both looks different
+- Fix the direction of the counterclockwise (`d: 3`) stars and polygons: the curves of a round star were bent the wrong way, and a polygon was drawn clockwise, so its trim paths and dashes ran on the opposite side. Like in lottie-web, such a polygon now also makes a hole in a clockwise shape of the same fill, and no longer in a counterclockwise one
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
 - Fix the transform delegates, e.g. `ValueDelegate.transformPosition`, having no effect on a shape group that has no transform (`tr`). A wildcard such as `['**']` now also applies to these groups, like to the other ones, so an animation that has some can look different
 - Support the orientation (`or`) of 3D layers: it was ignored, so a layer could be drawn upside down or mirrored. The rotations of a 3D layer now also combine in the order of lottie-web, through its parents too: a layer that turns around X or Y as well as around another axis, or that has a 3D parent, can look different

@@ -196,6 +196,10 @@ class PolystarContent implements PathContent, KeyPathElementContent {
       innerRoundedness = _innerRoundednessAnimation.value / 100.0;
     }
     var outerRoundedness = _outerRoundednessAnimation.value / 100.0;
+    if (_polystarShape.isReversed) {
+      innerRoundedness *= -1;
+      outerRoundedness *= -1;
+    }
 
     double x;
     double y;
@@ -299,6 +303,10 @@ class PolystarContent implements PathContent, KeyPathElementContent {
     var anglePerPoint = 2 * pi / points;
 
     var roundedness = _outerRoundednessAnimation.value / 100.0;
+    if (_polystarShape.isReversed) {
+      anglePerPoint *= -1;
+      roundedness *= -1;
+    }
     var radius = _outerRadiusAnimation.value;
     double x;
     double y;
