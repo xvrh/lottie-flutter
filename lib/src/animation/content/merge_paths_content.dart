@@ -215,14 +215,14 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
     var metrics = path.computeMetrics().toList();
     var length = metrics.fold(0.0, (total, metric) => total + metric.length);
     var values = [trimPath.start.value / 100, trimPath.end.value / 100]..sort();
+    var result = Path();
+    if (values.first == values.last) return result;
     if (length == 0 || values.last - values.first >= 1) return path;
 
     var offset = trimPath.offset.value / 360;
     var turns = (values.first + offset).floorToDouble();
     var start = (values.first + offset - turns) * length;
     var end = (values.last + offset - turns) * length;
-
-    var result = Path();
     if (start == end) return result;
 
     var position = 0.0;

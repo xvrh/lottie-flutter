@@ -180,7 +180,7 @@ abstract class BaseStrokeContent
   void _applyTrimPath(Canvas canvas, _PathGroup pathGroup) {
     L.beginSection('StrokeContent#applyTrimPath');
     var trimPath = pathGroup.trimPath;
-    if (trimPath == null) {
+    if (trimPath == null || trimPath.start.value == trimPath.end.value) {
       L.endSection('StrokeContent#applyTrimPath');
       return;
     }
