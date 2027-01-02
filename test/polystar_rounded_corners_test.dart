@@ -19,6 +19,10 @@ void main() {
       ('a star with 5.5 points', _Star(points: 5.5)),
       ('a star with a round inside', _Star(innerRoundness: 60)),
       ('a star with a round outside', _Star(outerRoundness: 60)),
+      (
+        'a reversed star with a round inside',
+        _Star(innerRoundness: 60, reversed: true),
+      ),
       ('a polygon', _Star(inner: null)),
       ('a reversed polygon', _Star(inner: null, reversed: true)),
       (
@@ -306,9 +310,9 @@ class _Star {
     var vertices = <List<double>>[];
     var tangents = <List<double>>[];
     for (var (angle, radius, roundness) in corners) {
-      var direction = reversed && inner != null ? -1 : 1;
+      var direction = reversed ? -1 : 1;
       var radians = (turn + angle * direction - 90) * pi / 180;
-      var length = radius * roundness / 100 * 0.47829;
+      var length = radius * roundness / 100 * 0.47829 * direction;
       vertices.add([
         center.$1 + radius * cos(radians),
         center.$2 + radius * sin(radians),
