@@ -72,14 +72,15 @@ void main() {
       );
     });
 
-    test('when the layer below uses another one', () async {
+    test('when the matte below uses another one', () async {
       expect(
         await _colors([
           _matte,
-          _solid(0, 5, '#0000ff', {'tt': 3, 'tp': 3}),
-          _solid(15, 5, '#ff0000', {'td': 1}),
+          _solid(15, 5, '#00ff00', {'td': 1, 'tt': 1, 'tp': 4}),
+          _solid(0, 20, '#0000ff', {'tt': 1}),
+          _solid(0, 5, '#ff0000', {'td': 1}),
         ]),
-        [_blue, _none, _none, _red],
+        [_red, _none, _none, _blue],
       );
     });
 
@@ -95,16 +96,26 @@ void main() {
     });
   });
 
-  test('The mattes around an unused one are still applied', () async {
-    var matted = [
-      _solid(15, 5, '#ff0000', {'td': 1}),
-      _solid(10, 10, '#0000ff', {'tt': 1}),
-    ];
-    var expected = [_none, _none, _none, _blue];
+  for (var matteType in [1, 3]) {
+    test('The mattes of type $matteType around an unused one are still '
+        'applied', () async {
+      var matted = [
+        _solid(15, 5, '#ffffff', {'td': 1}),
+        _solid(10, 10, '#0000ff', {'tt': matteType}),
+      ];
+      var expected = [_none, _none, _none, _blue];
 
-    expect(await _colors([...matted, _matte]), expected);
-    expect(await _colors([_matte, ...matted]), expected);
-  });
+      expect(await _colors([...matted, _matte]), expected);
+      expect(
+        await _colors([
+          ...matted,
+          {..._matte, 'tt': 1},
+        ]),
+        expected,
+      );
+      expect(await _colors([_matte, ...matted]), expected);
+    });
+  }
 
   for (var matteType in [1, 2, 3, 4]) {
     test('The layer above an unused matte of type $matteType is drawn '
@@ -122,25 +133,6 @@ void main() {
 
   group('A matte that is used, but not supported, is drawn as before', () {
     for (var MapEntry(key: name, value: (layers, expected)) in {
-      for (var matteType in [3, 4])
-        'when it is a luma matte, of type $matteType': (
-          [
-            _above,
-            _matte,
-            _solid(15, 5, '#0000ff', {'tt': matteType}),
-            _below,
-          ],
-          [_red, _yellow, _green, _blue],
-        ),
-      'when it is a luma matte above an unused one': (
-        [
-          _matte,
-          _solid(15, 5, '#0000ff', {'tt': 3}),
-          _solid(0, 5, '#ff0000', {'td': 1, 'tt': 1}),
-          _below,
-        ],
-        [_none, _yellow, _green, _blue],
-      ),
       'when a layer is between it and the one that uses it': (
         [
           _matte,

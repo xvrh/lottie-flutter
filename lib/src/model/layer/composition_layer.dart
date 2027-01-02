@@ -78,9 +78,9 @@ class CompositionLayer extends BaseLayer {
         switch (lm.matteType) {
           case MatteType.add:
           case MatteType.invert:
-            mattedLayer = layer;
           case MatteType.luma:
           case MatteType.lumaInverted:
+            mattedLayer = layer;
           case MatteType.none:
           case MatteType.unknown:
             break;
@@ -128,7 +128,7 @@ class CompositionLayer extends BaseLayer {
   }
 
   /// Whether a supported layer has the layer at [index] as its matte, even if it
-  /// is drawn without it, e.g. because luma mattes are not supported.
+  /// is drawn without it, e.g. because it is not the layer right above.
   bool _isMatteUsed(List<Layer> layerModels, int index) {
     for (var (i, lm) in layerModels.indexed) {
       if (lm.matteType != MatteType.none &&

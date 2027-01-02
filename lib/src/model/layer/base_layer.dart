@@ -116,10 +116,13 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
   BaseLayer(this.lottieDrawable, this.layerModel)
     : _drawTraceName = '${layerModel.name}#draw',
       transform = layerModel.transform.createAnimation() {
-    if (layerModel.matteType == MatteType.invert) {
+    if (layerModel.matteType case MatteType.invert || MatteType.lumaInverted) {
       _mattePaint.blendMode = BlendMode.dstOut;
     } else {
       _mattePaint.blendMode = BlendMode.dstIn;
+    }
+    if (_hasLumaMatte) {
+      _mattePaint.colorFilter = _lumaToAlpha;
     }
 
     transform.addListener(invalidateSelf);
@@ -171,6 +174,17 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       _fills.add((color: color, opacity: opacity));
     }
   }
+
+  static const _lumaToAlpha = ColorFilter.matrix(<double>[
+    0, 0, 0, 0, 0, //
+    0, 0, 0, 0, 0, //
+    0, 0, 0, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+  ]);
+
+  bool get _hasLumaMatte =>
+      layerModel.matteType == MatteType.luma ||
+      layerModel.matteType == MatteType.lumaInverted;
 
   void setMatteLayer(BaseLayer? matteLayer) {
     _matteLayer = matteLayer;
@@ -399,6 +413,10 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     L.endSection('Layer#saveLayer');
     _clearCanvas(canvas, bounds);
     _matteLayer!.draw(canvas, parentMatrix, parentAlpha: 255);
+    if (_hasLumaMatte) {
+      // The color filter ignores the alpha: what is transparent has to be black.
+      canvas.drawColor(const Color(0xff000000), BlendMode.dstOver);
+    }
     L.beginSection('Layer#restoreLayer');
     canvas.restore();
     L.endSection('Layer#restoreLayer');
@@ -488,7 +506,7 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       return bounds;
     }
 
-    if (layerModel.matteType == MatteType.invert) {
+    if (layerModel.matteType case MatteType.invert || MatteType.lumaInverted) {
       // We can't trim the bounds if the mask is inverted since it extends all the way to the
       // composition bounds.
       return bounds;
