@@ -175,6 +175,10 @@ class LayerParser {
           }
           composition.incrementMatteOrMaskCount(1);
         case 10:
+          if (reader.peek() == Token.nullToken) {
+            reader.skipValue();
+            break;
+          }
           reader.beginArray();
           while (reader.hasNext()) {
             masks.add(MaskParser.parse(reader, composition));
