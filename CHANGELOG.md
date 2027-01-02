@@ -11,6 +11,7 @@
 - Fix an animation failing to load when the base64 of an inline image is wrapped over several lines
 - Fix an animation failing to load when its JSON starts with a UTF-8 byte order mark (BOM), as some text editors save it, also in an archive (`.zip`, `.lottie`) or a gzip
 - Fix the animations whose colors were changed on LottieFiles before the download being heavily distorted, or failing to load with `Expected a double but was Token.nullToken`. These files were saved after lottie-web processed them (`"__complete": true`), or have a gradient that ends with nulls
+- Fix an animation failing to load (`Expected END_ARRAY but was Token.nullToken`) when the alpha of a color is `null`, e.g. `[1, 0, 0, null]`: the color is now opaque, like without an alpha
 - Fix a crash (`Bad state: No element`) when a position is animated between two points so close that the path between them has no length
 - Fix a dotLottie 2.0 file failing to load without a custom decoder when a theme or a state machine comes before the animation in the archive
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
