@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/painting.dart';
 import 'package:vector_math/vector_math_64.dart';
 
 import '../../animation/keyframe/base_keyframe_animation.dart';
@@ -37,19 +38,14 @@ class ImageLayer extends BaseLayer {
     }
     canvas.save();
     canvas.transform(parentMatrix.storage);
-    var src = Rect.fromLTWH(
-      0,
-      0,
-      bitmap.width.toDouble(),
-      bitmap.height.toDouble(),
-    );
-    var dst = Rect.fromLTWH(
-      0,
-      0,
-      bitmap.width.toDouble(),
-      bitmap.height.toDouble(),
-    );
-    canvas.drawImageRect(bitmap, src, dst, paint);
+    var bitmapSize = Size(bitmap.width.toDouble(), bitmap.height.toDouble());
+    var size = _drawnSize(bitmap);
+    var src = Offset.zero & bitmapSize;
+    if (size != bitmapSize) {
+      var visible = applyBoxFit(BoxFit.cover, bitmapSize, size).source;
+      src = Alignment.center.inscribe(visible, src);
+    }
+    canvas.drawImageRect(bitmap, src, Offset.zero & size, paint);
     canvas.restore();
   }
 
@@ -58,15 +54,22 @@ class ImageLayer extends BaseLayer {
     var superBounds = super.getBounds(parentMatrix, applyParents: applyParents);
     var bitmap = getBitmap();
     if (bitmap != null) {
-      var bounds = Rect.fromLTWH(
-        0,
-        0,
-        bitmap.width.toDouble(),
-        bitmap.height.toDouble(),
-      );
-      return boundsMatrix.mapRect(bounds);
+      return boundsMatrix.mapRect(Offset.zero & _drawnSize(bitmap));
     }
     return superBounds;
+  }
+
+  /// The size in the JSON, whatever the resolution of the [bitmap], unless it
+  /// was replaced by `LottieDelegates.image`.
+  Size _drawnSize(Image bitmap) {
+    var asset = lottieDrawable.composition.images[layerModel.refId];
+    if (asset != null &&
+        asset.width > 0 &&
+        asset.height > 0 &&
+        identical(bitmap, asset.loadedImage)) {
+      return Size(asset.width.toDouble(), asset.height.toDouble());
+    }
+    return Size(bitmap.width.toDouble(), bitmap.height.toDouble());
   }
 
   Image? getBitmap() {
