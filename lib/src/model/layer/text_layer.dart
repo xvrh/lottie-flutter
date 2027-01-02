@@ -12,6 +12,7 @@ import '../../lottie_property.dart';
 import '../../utils.dart';
 import '../../utils/characters.dart';
 import '../../value/lottie_value_callback.dart';
+import '../content/text_range_basis.dart';
 import '../content/text_range_units.dart';
 import '../document_data.dart';
 import '../font.dart';
@@ -64,11 +65,24 @@ class TextLayer extends BaseLayer {
 
   TextRangeUnits _textRangeUnits = TextRangeUnits.charIndex;
 
-  bool _textRangeExcludesSpaces = false;
+  TextRangeBasis _textRangeBasis = TextRangeBasis.characters;
+
+  bool _isTextRangeRandom = false;
+
+  BaseKeyframeAnimation<num, num>? _textRangeSmoothnessAnimation;
+
+  BaseKeyframeAnimation<num, num>? _textRangeAmountAnimation;
+
+  BaseKeyframeAnimation<num, num>? _textRangeEaseHighAnimation;
+
+  BaseKeyframeAnimation<num, num>? _textRangeEaseLowAnimation;
 
   /// The result of [_getRangeIndexes] for the text being drawn, if its range
-  /// has a start but no end.
-  List<int>? _openRangeIndexes;
+  /// has a start but no end, or counts something else than the characters in
+  /// order.
+  List<int>? _rangeIndexes;
+
+  List<int> _randomOrder = const [];
 
   TextLayer(LottieDrawable lottieDrawable, Layer layerModel)
     : _composition = layerModel.composition,
@@ -134,9 +148,35 @@ class TextLayer extends BaseLayer {
       addAnimation(_textRangeOffsetAnimation);
     }
 
+    if (rangeSelector != null && rangeSelector.smoothness != null) {
+      _textRangeSmoothnessAnimation =
+          rangeSelector.smoothness!.createAnimation()
+            ..addUpdateListener(invalidateSelf);
+      addAnimation(_textRangeSmoothnessAnimation);
+    }
+
+    if (rangeSelector != null && rangeSelector.amount != null) {
+      _textRangeAmountAnimation = rangeSelector.amount!.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(_textRangeAmountAnimation);
+    }
+
+    if (rangeSelector != null && rangeSelector.easeHigh != null) {
+      _textRangeEaseHighAnimation = rangeSelector.easeHigh!.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(_textRangeEaseHighAnimation);
+    }
+
+    if (rangeSelector != null && rangeSelector.easeLow != null) {
+      _textRangeEaseLowAnimation = rangeSelector.easeLow!.createAnimation()
+        ..addUpdateListener(invalidateSelf);
+      addAnimation(_textRangeEaseLowAnimation);
+    }
+
     if (rangeSelector != null) {
       _textRangeUnits = rangeSelector.units;
-      _textRangeExcludesSpaces = rangeSelector.excludesSpaces;
+      _textRangeBasis = rangeSelector.basis;
+      _isTextRangeRandom = rangeSelector.isRandom;
     }
   }
 
@@ -237,10 +277,10 @@ class TextLayer extends BaseLayer {
 
   bool _isIndexInRangeSelection(int indexInDocument) {
     var textLength = _textAnimation.value.text.length;
-    var openRangeIndexes = _openRangeIndexes;
-    if (openRangeIndexes != null) {
-      indexInDocument = openRangeIndexes[indexInDocument];
-      textLength = openRangeIndexes.last;
+    var rangeIndexes = _rangeIndexes;
+    if (rangeIndexes != null) {
+      indexInDocument = rangeIndexes[indexInDocument];
+      textLength = rangeIndexes.last;
     }
     var textRangeStartAnimation = _textRangeStartAnimation;
     if (textRangeStartAnimation != null) {
@@ -272,22 +312,53 @@ class TextLayer extends BaseLayer {
     return true;
   }
 
-  /// The index of each of the characters of [lines] in the range, like in
-  /// lottie-web, followed by their number.
+  bool get _countsLineBreaks =>
+      _textRangeBasis == TextRangeBasis.words ||
+      _textRangeBasis == TextRangeBasis.lines;
+
+  /// The index in the range of what each of the characters of [lines] belongs
+  /// to, like in lottie-web, followed by the length of the range.
   List<int> _getRangeIndexes(Iterable<Characters> lines) {
-    var indexes = [0];
-    for (var line in lines) {
+    var countsLineBreaks = _countsLineBreaks;
+    var indexes = <int>[];
+    var index = 0;
+    var isInUnit = false;
+    for (var (lineIndex, line) in lines.indexed) {
+      if (countsLineBreaks && lineIndex > 0) {
+        index++;
+        isInUnit = false;
+      }
       for (var character in line) {
-        var isCounted = character != ' ' || !_textRangeExcludesSpaces;
-        indexes.add(indexes.last + (isCounted ? 1 : 0));
+        indexes.add(index);
+        var endsUnit = switch (_textRangeBasis) {
+          TextRangeBasis.characters => true,
+          TextRangeBasis.charactersWithoutSpaces => character != ' ',
+          TextRangeBasis.words => character == ' ',
+          TextRangeBasis.lines => false,
+        };
+        if (endsUnit) index++;
+        isInUnit = countsLineBreaks && !endsUnit;
       }
     }
-    return indexes;
+    var length = isInUnit ? index + 1 : index;
+
+    if (_isTextRangeRandom) {
+      if (_randomOrder.length != length) {
+        // Always the same order, for the frames to be the same at each run.
+        _randomOrder = List.generate(length, (i) => i)..shuffle(math.Random(0));
+      }
+      for (var (i, index) in indexes.indexed) {
+        if (index < length) indexes[i] = _randomOrder[index];
+      }
+    }
+    return indexes..add(length);
   }
 
-  void _updateOpenRangeIndexes(Iterable<Characters> lines) {
-    _openRangeIndexes =
-        _textRangeStartAnimation != null && _textRangeEndAnimation == null
+  void _updateRangeIndexes(Iterable<Characters> lines) {
+    _rangeIndexes =
+        _isTextRangeRandom ||
+            _countsLineBreaks ||
+            (_textRangeStartAnimation != null && _textRangeEndAnimation == null)
         ? _getRangeIndexes(lines)
         : null;
   }
@@ -297,14 +368,14 @@ class TextLayer extends BaseLayer {
   ///
   /// A character moves in proportion to the part of it that is inside of the
   /// range, like in lottie-web.
-  List<Offset>? _getCharacterOffsets(List<_TextLine> lines) {
+  List<Offset>? _getCharacterOffsets(Iterable<_TextLine> lines) {
     var position = _positionAnimation?.value;
     if (position == null) {
       return null;
     }
 
     var indexes =
-        _openRangeIndexes ?? _getRangeIndexes(lines.map((line) => line.text));
+        _rangeIndexes ?? _getRangeIndexes(lines.map((line) => line.text));
     var length = indexes.last;
 
     var isPercent = _textRangeUnits == TextRangeUnits.percent;
@@ -315,13 +386,51 @@ class TextLayer extends BaseLayer {
     var rangeStart = (math.min(start, end) + offset) * unit;
     var rangeEnd = (math.max(start, end) + offset) * unit;
 
-    return [
-      for (var index in indexes)
-        position *
-            (math.min(rangeEnd, index + 1.0) -
-                    math.max(rangeStart, index.toDouble()))
-                .clamp(0.0, 1.0),
-    ];
+    var smoothness = ((_textRangeSmoothnessAnimation?.value ?? 100) / 100)
+        .clamp(1e-8, 1.0);
+    var amount = (_textRangeAmountAnimation?.value ?? 100) / 100;
+    var easeHigh = ((_textRangeEaseHighAnimation?.value ?? 0) / 100).clamp(
+      -1.0,
+      1.0,
+    );
+    var easeLow = ((_textRangeEaseLowAnimation?.value ?? 0) / 100).clamp(
+      -1.0,
+      1.0,
+    );
+
+    double factorAt(int index) {
+      var covered =
+          (math.min(rangeEnd, index + 1.0) -
+                  math.max(rangeStart, index.toDouble()))
+              .clamp(0.0, 1.0);
+      var eased = _easeRangeFactor(covered, easeLow, easeHigh);
+      var smoothed = (eased - (1 - smoothness) / 2) / smoothness;
+      return smoothed.clamp(0.0, 1.0) * amount;
+    }
+
+    return [for (var index in indexes) position * factorAt(index)];
+  }
+
+  double _easeRangeFactor(double factor, double low, double high) {
+    if (factor == 0 || factor == 1 || (low == 0 && high == 0)) {
+      return factor;
+    }
+    double bezier(double t, double p1, double p2) =>
+        3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
+
+    // Not with [Cubic], which is not precise enough where the curve is steep.
+    var start = 0.0;
+    var end = 1.0;
+    for (var i = 0; i < 30; i++) {
+      var middle = (start + end) / 2;
+      var x = bezier(middle, math.max(low, 0), 1 - math.max(high, 0));
+      if (x < factor) {
+        start = middle;
+      } else {
+        end = middle;
+      }
+    }
+    return bezier(start, math.max(-low, 0), 1 + math.min(high, 0));
   }
 
   void _drawTextWithGlyphs(
@@ -351,7 +460,7 @@ class TextLayer extends BaseLayer {
     } else if (_trackingAnimation != null) {
       tracking += _trackingAnimation!.value;
     }
-    var lines = _getWrappedLines(
+    var textLines = _getWrappedLines(
       text,
       documentData,
       font,
@@ -359,7 +468,8 @@ class TextLayer extends BaseLayer {
       tracking,
       null,
     );
-    _updateOpenRangeIndexes(lines.map((line) => line.text));
+    _updateRangeIndexes(textLines.map((line) => line.text));
+    var lines = textLines.where((line) => line.isDrawn);
     var offsets = _getCharacterOffsets(lines);
     var characterIndexAtStartOfLine = 0;
     for (var (lineIndex, line) in lines.indexed) {
@@ -411,7 +521,7 @@ class TextLayer extends BaseLayer {
         fontScale,
         documentData,
         canvas,
-        _openRangeIndexes == null ? index : characterIndexAtStartOfLine + index,
+        _rangeIndexes == null ? index : characterIndexAtStartOfLine + index,
         offsets?[characterIndexAtStartOfLine + index] ?? Offset.zero,
         parentAlpha,
       );
@@ -475,7 +585,7 @@ class TextLayer extends BaseLayer {
       return;
     }
 
-    var lines = _getWrappedLines(
+    var textLines = _getWrappedLines(
       text,
       documentData,
       font,
@@ -483,7 +593,8 @@ class TextLayer extends BaseLayer {
       tracking,
       textStyle,
     );
-    _updateOpenRangeIndexes(lines.map((line) => line.text));
+    _updateRangeIndexes(textLines.map((line) => line.text));
+    var lines = textLines.where((line) => line.isDrawn);
     var offsets = _getCharacterOffsets(lines);
     var characterIndexAtStartOfLine = 0;
     for (var (lineIndex, line) in lines.indexed) {
@@ -526,7 +637,7 @@ class TextLayer extends BaseLayer {
     }
     var delegates = lottieDrawable.delegates;
 
-    _updateOpenRangeIndexes(_getTextLines(text));
+    _updateRangeIndexes(_getTextLines(text));
     var graphemes = <_Grapheme>[];
     var index = 0;
     var offset = 0;
@@ -719,19 +830,25 @@ class TextLayer extends BaseLayer {
     TextStyle? textStyle,
   ) {
     var boxWidth = documentData.boxSize?.dx ?? 0.0;
-    return [
-      for (var textLine in _getTextLines(text))
+    var lines = <_TextLine>[];
+    for (var textLine in _getTextLines(text)) {
+      var subLines = _splitGlyphTextIntoLines(
+        textLine,
+        boxWidth,
+        font,
+        fontScale,
+        tracking,
+        textStyle,
+      );
+      if (subLines.isEmpty) {
+        lines.add((text: Characters.empty, width: 0, isDrawn: false));
+      }
+      for (var subLine in subLines) {
         // Copied, because the elements are reused for the next line.
-        for (var subLine in _splitGlyphTextIntoLines(
-          textLine,
-          boxWidth,
-          font,
-          fontScale,
-          tracking,
-          textStyle,
-        ))
-          (text: subLine.text, width: subLine.width),
-    ];
+        lines.add((text: subLine.text, width: subLine.width, isDrawn: true));
+      }
+    }
+    return lines;
   }
 
   /// [characterIndexAtStartOfLine] is the index within the overall document of the character
@@ -1072,7 +1189,8 @@ typedef _ParagraphRun = ({
   double width,
 });
 
-typedef _TextLine = ({Characters text, double width});
+/// A line that is not drawn is empty: it takes no room, but a range can count it.
+typedef _TextLine = ({Characters text, double width, bool isDrawn});
 
 class _TextSubLine {
   Characters text = Characters.empty;

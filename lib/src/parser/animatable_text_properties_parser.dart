@@ -6,6 +6,7 @@ import '../model/animatable/animatable_path_value.dart';
 import '../model/animatable/animatable_text_properties.dart';
 import '../model/animatable/animatable_text_range_selector.dart';
 import '../model/animatable/animatable_text_style.dart';
+import '../model/content/text_range_basis.dart';
 import '../model/content/text_range_units.dart';
 import '../value/keyframe.dart';
 import 'animatable_path_value_parser.dart';
@@ -23,7 +24,12 @@ class AnimatableTextPropertiesParser {
         'e', // end
         'o', // offset
         'r', // text range units (percent or index)
-        'b', // what the range counts (2: the characters without the spaces)
+        'b', // what the range counts
+        'rn', // random order
+        'sm', // smoothness
+        'a', // amount
+        'xe', // ease high
+        'ne', // ease low
       ]);
   static final JsonReaderOptions _animatablePropertiesNames =
       JsonReaderOptions.of([
@@ -81,7 +87,12 @@ class AnimatableTextPropertiesParser {
     AnimatableDoubleValue? end;
     AnimatableDoubleValue? offset;
     var units = TextRangeUnits.charIndex;
-    var excludesSpaces = false;
+    var basis = TextRangeBasis.characters;
+    var isRandom = false;
+    AnimatableDoubleValue? smoothness;
+    AnimatableDoubleValue? amount;
+    AnimatableDoubleValue? easeHigh;
+    AnimatableDoubleValue? easeLow;
 
     reader.beginObject();
     while (reader.hasNext()) {
@@ -108,8 +119,27 @@ class AnimatableTextPropertiesParser {
           if (reader.peek() == Token.nullToken) {
             reader.skipValue();
           } else {
-            excludesSpaces = reader.nextInt() == 2;
+            basis = switch (reader.nextInt()) {
+              2 => TextRangeBasis.charactersWithoutSpaces,
+              3 => TextRangeBasis.words,
+              4 => TextRangeBasis.lines,
+              _ => TextRangeBasis.characters,
+            };
           }
+        case 5: // random order
+          if (reader.peek() == Token.number) {
+            isRandom = num.tryParse(reader.nextString()) == 1;
+          } else {
+            reader.skipValue();
+          }
+        case 6: // smoothness
+          smoothness = _parseRangeSetting(reader, composition);
+        case 7: // amount
+          amount = _parseRangeSetting(reader, composition);
+        case 8: // ease high
+          easeHigh = _parseRangeSetting(reader, composition);
+        case 9: // ease low
+          easeLow = _parseRangeSetting(reader, composition);
         default:
           reader.skipName();
           reader.skipValue();
@@ -128,8 +158,36 @@ class AnimatableTextPropertiesParser {
       end: end,
       offset: offset,
       units: units,
-      excludesSpaces: excludesSpaces,
+      basis: basis,
+      isRandom: isRandom,
+      smoothness: smoothness,
+      amount: amount,
+      easeHigh: easeHigh,
+      easeLow: easeLow,
     );
+  }
+
+  /// Parses a value that the range can do without. Returns null if it can't be
+  /// read: it must not prevent the animation from loading.
+  static AnimatableDoubleValue? _parseRangeSetting(
+    JsonReader reader,
+    LottieComposition composition,
+  ) {
+    // Read from a copy, as an error leaves the reader in the middle of the value.
+    var json = reader.nextSource();
+    if (json == null) {
+      return null;
+    }
+    try {
+      var value = _parseRangeValue(JsonReader.fromBytes(json), composition);
+      if (value.keyframes.isNotEmpty &&
+          value.keyframes.every((keyframe) => keyframe.startValue != null)) {
+        return value;
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
   }
 
   static AnimatableDoubleValue _parseRangeValue(

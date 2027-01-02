@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -259,6 +260,551 @@ void main() {
             [0, 0, 0, 1, 1, 1],
             delegates: LottieDelegates(text: (_) => 'abcdef'),
           );
+        }
+      });
+
+      group('settings', () {
+        void testSettings(
+          String description,
+          _Json settings,
+          List<double> factors, {
+          double progress = 0.5,
+        }) => testFactors(
+          description,
+          {'r': 1, 's': _fixed(30), 'e': _fixed(72), ...settings},
+          factors,
+          text: 'abcdefab',
+          progress: progress,
+        );
+
+        testSettings('None', {}, [0, 0, 0.6, 1, 1, 0.76, 0, 0]);
+        testSettings(
+          'Defaults',
+          {
+            'b': 1,
+            'rn': 0,
+            'sm': _fixed(100),
+            'a': _fixed(100),
+            'xe': _fixed(0),
+            'ne': _fixed(0),
+          },
+          [0, 0, 0.6, 1, 1, 0.76, 0, 0],
+        );
+
+        for (var (smoothness, factors) in [
+          (0, [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]),
+          (50, [0.0, 0.0, 0.7, 1.0, 1.0, 1.0, 0.0, 0.0]),
+          // Out of the range of After Effects.
+          (-50, [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]),
+          (150, [0.0, 0.0, 0.6, 1.0, 1.0, 0.76, 0.0, 0.0]),
+        ]) {
+          testSettings('Smoothness of $smoothness', {
+            'sm': _fixed(smoothness),
+          }, factors);
+        }
+        testSettings(
+          'Smoothness of 0 below the half of a character',
+          {'s': _fixed(32.5), 'sm': _fixed(0)},
+          [0, 0, 0, 1, 1, 1, 0, 0],
+        );
+        testSettings(
+          'Animated smoothness',
+          {
+            'sm': _animated([0], [100]),
+          },
+          [0, 0, 0.8333, 1, 1, 1, 0, 0],
+          progress: 0.3,
+        );
+
+        for (var amount in [50, 0, -100]) {
+          testSettings(
+            'Amount of $amount',
+            {'a': _fixed(amount)},
+            [
+              for (var factor in [0, 0, 0.6, 1, 1, 0.76, 0, 0])
+                factor * amount / 100,
+            ],
+          );
+        }
+        testSettings(
+          'Animated amount',
+          {
+            'a': _animated([-100], [100]),
+          },
+          [0, 0, -0.24, -0.4, -0.4, -0.304, 0, 0],
+          progress: 0.3,
+        );
+
+        // Measured in lottie-web 5.13.0.
+        for (var (low, high, third, sixth) in [
+          (50, 0, 0.3894, 0.6008),
+          (-50, 0, 0.7594, 0.8638),
+          (100, 0, 0.1713, 0.3214),
+          (-100, 0, 0.9189, 0.9676),
+          (0, 50, 0.8165, 0.9303),
+          (0, -50, 0.3912, 0.5381),
+          (0, 100, 0.9341, 0.9784),
+          (0, -100, 0.1824, 0.3162),
+          (33, -33, 0.3529, 0.5257),
+          (100, 100, 0.8886, 0.9731),
+          // Out of the range of After Effects.
+          (150, 0, 0.1713, 0.3214),
+          (0, -150, 0.1824, 0.3162),
+        ]) {
+          testSettings(
+            'Ease low of $low and high of $high',
+            {'ne': _fixed(low), 'xe': _fixed(high)},
+            [0, 0, third, 1, 1, sixth, 0, 0],
+          );
+        }
+        // Where the curves are steep, also measured in lottie-web 5.13.0.
+        for (var (low, high, start, factor) in [
+          (100, 100, 49, 0.6986),
+          (100, -100, 1, 0.4829),
+          (-100, 100, 99, 0.5171),
+          (-100, 0, 98, 0.2315),
+        ]) {
+          testFactors(
+            'Ease low of $low and high of $high, from $start%',
+            {'r': 1, 's': _fixed(start), 'ne': _fixed(low), 'xe': _fixed(high)},
+            [factor],
+            text: 'a',
+          );
+        }
+        testSettings(
+          'Animated ease',
+          {
+            'ne': _animated([-100], [100]),
+          },
+          [0, 0, 0.7275, 1, 1, 0.843, 0, 0],
+          progress: 0.3,
+        );
+
+        testSettings(
+          'The ease, then the smoothness, then the amount',
+          {
+            'ne': _fixed(40),
+            'xe': _fixed(30),
+            'sm': _fixed(60),
+            'a': _fixed(70),
+          },
+          [0, 0, 0.4626, 0.7, 0.7, 0.7, 0, 0],
+        );
+
+        test('Repaints when only one of them is animated', () {
+          bool repaints(_Json settings) => _drawable(
+            _composition([
+              _text(
+                'ab',
+                selector: {'r': 1, 's': _fixed(30), ...settings},
+                style: {'p': _fixedPosition},
+              ),
+            ], glyphs: glyphs),
+            0.25,
+          ).setProgress(0.5);
+
+          for (var name in ['sm', 'a', 'xe', 'ne']) {
+            expect(repaints({name: _fixed(50)}), isFalse, reason: name);
+            expect(
+              repaints({
+                name: _animated([0], [100]),
+              }),
+              isTrue,
+              reason: name,
+            );
+          }
+        });
+
+        test('Are ignored when they cannot be read', () {
+          List<Offset> positions(_Json settings, _Json style) =>
+              _characterPositions(
+                _composition([
+                  _text(
+                    'abcd',
+                    selector: {'r': 1, 's': _fixed(30), ...settings},
+                    style: style,
+                  ),
+                ], glyphs: glyphs),
+                0.5,
+              );
+
+          for (var style in [
+            {'p': _fixedPosition},
+            {'o': _fixed(0)},
+          ]) {
+            var expected = positions({}, style);
+            for (var name in ['sm', 'a', 'xe', 'ne', 'rn']) {
+              for (var value in [
+                null,
+                true,
+                'x',
+                '1',
+                1.5,
+                <Object>[],
+                <String, Object>{},
+                {'k': null},
+                {'k': true},
+                {'k': 'x'},
+                {'k': <Object>[]},
+                {'k': <String, Object>{}},
+                {
+                  'k': [null],
+                },
+                {
+                  'a': 1,
+                  'k': [
+                    {'t': 0},
+                    {'t': 100},
+                  ],
+                },
+                {
+                  'a': 1,
+                  'k': [
+                    {
+                      't': 0,
+                      's': ['x'],
+                    },
+                    {'t': 100},
+                  ],
+                },
+              ]) {
+                expect(
+                  positions({name: value}, style),
+                  expected,
+                  reason: '$name: $value',
+                );
+              }
+            }
+            expect(positions({'b': 5}, style), expected);
+          }
+        });
+      });
+
+      group('words and lines', () {
+        const text = 'ab cd ef\rab cd\rfe';
+        for (var (description, selector, words, lines) in [
+          (
+            'Start and end',
+            {'r': 1, 's': _fixed(20), 'e': _fixed(55)},
+            [0.0, 0.8, 1.0, 0.3, 0.0, 0.0],
+            [0.4, 0.65, 0.0],
+          ),
+          (
+            'Indexes',
+            {'r': 2, 's': _fixed(0.5), 'e': _fixed(1.75)},
+            [0.5, 0.75, 0.0, 0.0, 0.0, 0.0],
+            [0.5, 0.75, 0.0],
+          ),
+          (
+            'Offset',
+            {'r': 1, 's': _fixed(0), 'e': _fixed(30), 'o': _fixed(25)},
+            [0.0, 0.5, 1.0, 0.3, 0.0, 0.0],
+            [0.25, 0.65, 0.0],
+          ),
+          (
+            'Percentages without an end',
+            {'r': 1, 's': _fixed(40)},
+            [0.0, 0.0, 0.6, 1.0, 1.0, 1.0],
+            [0.0, 0.8, 1.0],
+          ),
+          (
+            'Indexes without an end',
+            {'r': 2, 's': _fixed(1.5)},
+            [0.0, 0.5, 1.0, 1.0, 1.0, 1.0],
+            [0.0, 0.5, 1.0],
+          ),
+        ]) {
+          testFactors(
+            '$description, words',
+            {...selector, 'b': 3},
+            [
+              // A space is a part of the word before it.
+              for (var (i, length) in [3, 3, 2, 3, 2, 2].indexed)
+                ...List.filled(length, words[i]),
+            ],
+            text: text,
+          );
+          testFactors(
+            '$description, lines',
+            {...selector, 'b': 4},
+            [
+              for (var (i, length) in [8, 5, 2].indexed)
+                ...List.filled(length, lines[i]),
+            ],
+            text: text,
+          );
+        }
+
+        _Json until(num end, int basis) => {
+          'r': 1,
+          'b': basis,
+          's': _fixed(0),
+          'e': _fixed(end),
+        };
+        testFactors('Each space ends a word', until(40, 3), [
+          1,
+          1,
+          1,
+          0.2,
+          0,
+          0,
+          0,
+        ], text: 'ab  cd ');
+        for (var (name, basis) in [('words', 3), ('lines', 4)]) {
+          testFactors('After an empty line, $name', until(70, basis), [
+            1,
+            1,
+            0.1,
+            0.1,
+          ], text: 'ab\r\rcd');
+          testFactors('Before empty lines, $name', until(50, basis), [
+            1,
+            1,
+            0.5,
+            0.5,
+          ], text: 'ab\rcd\r\r');
+          testFactors('Without text, $name', until(50, basis), [], text: '');
+        }
+        testFactors(
+          'Wrapped in a box, words',
+          until(50, 3),
+          [1, 1, 1, 0.5, 0.5, 0, 0],
+          text: 'ab cd ab',
+          boxWidth: 55,
+        );
+        testFactors(
+          'Wrapped in a box, lines',
+          until(75, 4),
+          [1, 1, 1, 1, 1, 0.5, 0.5],
+          text: 'ab cd ab',
+          boxWidth: 55,
+        );
+        if (!glyphs) {
+          testFactors('Combined characters', until(50, 3), [
+            1,
+            1,
+            1,
+            0.5,
+            0.5,
+            0.5,
+            0,
+            0,
+          ], text: 'a😀 e\u0301b 👮🏿c');
+          testFactors('Words given by a delegate', until(50, 3), [
+            1,
+            1,
+            0.5,
+            0.5,
+            0,
+            0,
+          ], delegates: LottieDelegates(text: (_) => 'a b cd'));
+        }
+      });
+
+      group('A random order', () {
+        List<double> factors(
+          _Json selector, {
+          String text = 'abcdef',
+          LottieDelegates? delegates,
+        }) {
+          List<Offset> positions(_Json? style) => _characterPositions(
+            _composition([
+              _text(text, selector: {'r': 1, ...selector}, style: style),
+            ], glyphs: glyphs),
+            0.5,
+            delegates: delegates,
+          );
+          var still = positions(null);
+          return [
+            for (var (i, moved) in positions({'p': _fixedPosition}).indexed)
+              ((moved - still[i]).dx / _position.dx * 1000).round() / 1000,
+          ];
+        }
+
+        test('moves as many characters as in order', () {
+          var range = {'s': _fixed(0), 'e': _fixed(30)};
+          var inOrder = factors(range);
+          var random = factors({...range, 'rn': 1});
+          expect(inOrder, [1, 0.8, 0, 0, 0, 0]);
+          expect(random, unorderedEquals(inOrder));
+          expect(random, isNot(inOrder));
+        });
+
+        test('is always the same', () {
+          var selector = {'s': _fixed(0), 'e': _fixed(30), 'rn': 1};
+          var first = factors(selector);
+          for (var i = 0; i < 10; i++) {
+            expect(factors(selector), first);
+          }
+        });
+
+        test('keeps the characters of a word or a line together', () {
+          for (var (basis, text) in [
+            (3, 'ab cd ef ba'),
+            (4, 'ab\rcd\ref\rba'),
+          ]) {
+            var random = factors({
+              'b': basis,
+              'rn': 1,
+              's': _fixed(0),
+              'e': _fixed(40),
+            }, text: text);
+            var length = basis == 3 ? 3 : 2;
+            var groups = [
+              for (var i = 0; i < random.length; i += length)
+                random.sublist(i, math.min(i + length, random.length)),
+            ];
+            expect(groups, hasLength(4));
+            for (var group in groups) {
+              expect(group.toSet(), hasLength(1));
+            }
+            var order = [for (var group in groups) group.first];
+            expect(order, unorderedEquals([1, 0.6, 0, 0]));
+            expect(order, isNot([1, 0.6, 0, 0]));
+          }
+        });
+
+        test('does not count the spaces', () {
+          var random = factors({
+            'b': 2,
+            'rn': 1,
+            's': _fixed(0),
+            'e': _fixed(50),
+          }, text: 'a bcd ');
+          // The last space has no character after it.
+          expect(random.last, 0);
+          expect([
+            random[0],
+            ...random.sublist(2, 5),
+          ], unorderedEquals([1, 1, 0, 0]));
+          expect(random[1], random[2]);
+        });
+
+        if (!glyphs) {
+          test('follows the text of a delegate', () {
+            var drawable = _drawable(
+              _composition([
+                _text(
+                  'abcd',
+                  selector: {'r': 1, 'rn': 1, 's': _fixed(50)},
+                  style: {'p': _fixedPosition, 'o': _fixed(0)},
+                ),
+              ], glyphs: glyphs),
+              0.5,
+            );
+            for (var text in ['ab', 'abcdef', '', 'abcd']) {
+              drawable.delegates = LottieDelegates(text: (_) => text);
+              var canvas = _CharacterCanvas();
+              drawable.draw(canvas, const Rect.fromLTWH(0, 0, _side, _side));
+              expect(canvas.positions, hasLength(text.length ~/ 2));
+            }
+          });
+        }
+      });
+
+      group('The opacity of a moved text', () {
+        void expectVisible(String text, _Json selector, List<int> expected) {
+          List<Offset> positions(_Json? style) => _characterPositions(
+            _composition([
+              _text(text, selector: selector, style: style),
+            ], glyphs: glyphs),
+            0.5,
+          );
+          var moved = positions({'p': _fixedPosition});
+          expect(positions({'p': _fixedPosition, 'o': _fixed(0)}), [
+            for (var i in expected) moved[i],
+          ]);
+        }
+
+        for (var (name, end) in [
+          ('with an end', {'e': _fixed(100)}),
+          ('without an end', <String, Object?>{}),
+        ]) {
+          test('applies to whole words, $name', () {
+            expectVisible(
+              'ab cd ef ba',
+              {'r': 1, 'b': 3, 's': _fixed(30), ...end},
+              [0, 1, 2, 3, 4, 5],
+            );
+          });
+
+          test('applies to whole lines, $name', () {
+            expectVisible(
+              'a\rbcdef\rab',
+              {'r': 1, 'b': 4, 's': _fixed(50), ...end},
+              [0, 1, 2, 3, 4, 5],
+            );
+          });
+
+          test('follows the random order, $name', () {
+            for (var (basis, text) in [
+              (1, 'abcdef'),
+              (3, 'ab cd ef ba dc fe'),
+            ]) {
+              var selector = {
+                'r': 1,
+                'b': basis,
+                'rn': 1,
+                's': _fixed(50),
+                ...end,
+              };
+              List<Offset> positions(_Json? style) => _characterPositions(
+                _composition([
+                  _text(text, selector: selector, style: style),
+                ], glyphs: glyphs),
+                0.5,
+              );
+              var still = positions(null);
+              var moved = positions({'p': _fixedPosition});
+              // The range covers whole characters: a character is either moved
+              // and hidden, or still and visible.
+              var arrived = [
+                for (var (i, position) in moved.indexed)
+                  if (position == still[i]) i,
+              ];
+              expect(arrived.length, inExclusiveRange(0, text.length));
+              expect(
+                arrived,
+                isNot([for (var i = 0; i < arrived.length; i++) i]),
+              );
+              expectVisible(text, selector, arrived);
+            }
+          });
+        }
+      });
+
+      test('The settings need a position', () {
+        List<Offset> visible(_Json selector) => _characterPositions(
+          _composition([
+            _text(
+              'ab cd\ref ba',
+              selector: {'r': 1, ...selector},
+              style: {'o': _fixed(0)},
+            ),
+          ], glyphs: glyphs),
+          0.5,
+        );
+
+        for (var range in [
+          {'s': _fixed(40)},
+          {'s': _fixed(20), 'e': _fixed(70)},
+        ]) {
+          var expected = visible(range);
+          expect(expected, isNotEmpty);
+          for (var settings in [
+            {'b': 3},
+            {'b': 4},
+            {'rn': 1},
+            {'sm': _fixed(0)},
+            {'a': _fixed(-50)},
+            {'xe': _fixed(100), 'ne': _fixed(100)},
+          ]) {
+            expect(
+              visible({...range, ...settings}),
+              expected,
+              reason: '$settings',
+            );
+          }
         }
       });
 
@@ -604,6 +1150,18 @@ void main() {
         var still = await render(selector, {});
         expect(still.any((channel) => channel != 0), isTrue);
         expect(await render(selector, {'p': _fixedPosition}), still);
+      });
+
+      test('hides whole words and lines', () async {
+        for (var basis in [3, 4]) {
+          expect(
+            await render(
+              {'r': 1, 'b': basis, 's': _fixed(10)},
+              {'p': _fixedPosition, 'o': _fixed(0)},
+            ),
+            await render({'r': 1, 's': _fixed(50)}, {'o': _fixed(0)}),
+          );
+        }
       });
 
       test('goes to the last character without an end', () async {
