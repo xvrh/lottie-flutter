@@ -72,7 +72,11 @@ class AnimatablePathValueParser {
     }
     reader.endObject();
 
-    var slot = KeyframesParser.slotReader(composition, slotId);
+    var slot = KeyframesParser.slotReader(
+      composition,
+      slotId,
+      hasValue: value != null,
+    );
     if (slot != null) {
       return parseProperty(slot, composition);
     }
@@ -132,7 +136,12 @@ class AnimatablePathValueParser {
     }
     reader.endObject();
 
-    var slot = KeyframesParser.slotReader(composition, slotId);
+    var slot = KeyframesParser.slotReader(
+      composition,
+      slotId,
+      hasValue:
+          pathAnimation != null || (xAnimation != null && yAnimation != null),
+    );
     if (slot != null) {
       return parseSplitPath(slot, composition);
     }

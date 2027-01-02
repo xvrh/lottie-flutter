@@ -13,6 +13,7 @@ import 'model/layer/layer.dart';
 import 'model/marker.dart';
 import 'parser/lottie_composition_parser.dart';
 import 'parser/moshi/json_reader.dart';
+import 'parser/slots_parser.dart';
 import 'performance_tracker.dart';
 import 'providers/load_image.dart';
 import 'utils.dart';
@@ -40,6 +41,9 @@ class CompositionParameters {
 
   /// Whether a property had the id of a slot that wasn't known yet.
   bool hasUnresolvedSlotIds = false;
+
+  /// Whether one of these properties has no value of its own.
+  bool needsSlots = false;
 
   /// Whether the file was saved after lottie-web processed it (`__complete`):
   /// the tangents of its paths are absolute, not relative to their vertex.
@@ -87,6 +91,19 @@ class LottieComposition {
     try {
       return LottieCompositionParser.parse(composition, reader);
     } catch (e) {
+      var parameters = composition._parameters;
+      if (parameters.needsSlots && parameters.slots.isEmpty) {
+        // The slots can come later in the file than the property that failed.
+        slots = SlotsParser.find(JsonReader.fromBytes(bytes, start));
+        if (slots.isNotEmpty) {
+          return _parse(
+            bytes,
+            start,
+            slots: slots,
+            hasAbsoluteTangents: hasAbsoluteTangents,
+          );
+        }
+      }
       // The first scope is the document: without another one, the animation
       // has not started.
       if (reader.stackSize == 1) {
