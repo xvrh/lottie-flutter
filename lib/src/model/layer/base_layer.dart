@@ -573,6 +573,9 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
             );
           }
         case MaskMode.maskModeIntersect:
+          if (i == _firstActiveMask()) {
+            canvas.drawPaint(_contentPaint);
+          }
           if (mask.isInverted) {
             _applyInvertedIntersectMask(
               canvas,
@@ -598,6 +601,9 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     canvas.restore();
     L.endSection('Layer#restoreLayer');
   }
+
+  int _firstActiveMask() =>
+      _mask!.masks.indexWhere((m) => m.maskMode != MaskMode.maskModeNone);
 
   bool _areAllMasksNone() {
     if (_mask == null || _mask!.maskAnimations.isEmpty) {
