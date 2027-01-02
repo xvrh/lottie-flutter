@@ -143,6 +143,35 @@ class CompositionLayer extends BaseLayer {
     return false;
   }
 
+  /// The layers that have a blend mode, or that contain one that does.
+  late final List<BaseLayer> _blendedLayers = [
+    for (var layer in _layers)
+      if (!_unusedMattes.contains(layer.layerModel) &&
+          (layer.blendMode != null ||
+              layer is CompositionLayer && layer._blendedLayers.isNotEmpty))
+        layer,
+  ];
+
+  bool get _hasVisibleBlendMode => _blendedLayers.any(
+    (layer) =>
+        layer.isVisible &&
+        (layer.blendMode != null ||
+            layer is CompositionLayer && layer._hasVisibleBlendMode),
+  );
+
+  /// Draws the animation without blending its layers with what the [canvas]
+  /// already shows.
+  void drawIsolated(Canvas canvas, Matrix4 matrix) {
+    var isIsolated = _hasVisibleBlendMode;
+    if (isIsolated) {
+      canvas.saveLayer(_clipRectFor(matrix), Paint());
+    }
+    draw(canvas, matrix, parentAlpha: 255);
+    if (isIsolated) {
+      canvas.restore();
+    }
+  }
+
   @override
   void drawLayer(
     Canvas canvas,

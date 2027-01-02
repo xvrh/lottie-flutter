@@ -313,7 +313,7 @@ class LottieDrawable {
     if (!cacheUsed) {
       canvas.translate(destinationRect.left, destinationRect.top);
       _matrix.setSourceToDestinationScale(sourceRect, destinationSize);
-      _compositionLayer.draw(canvas, _matrix, parentAlpha: 255);
+      _compositionLayer.drawIsolated(canvas, _matrix);
     }
     canvas.restore();
   }

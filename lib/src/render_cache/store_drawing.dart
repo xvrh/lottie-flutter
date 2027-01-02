@@ -107,7 +107,7 @@ base class DrawingEntry extends CacheEntry<CacheKey> {
     required Size sourceSize,
   }) {
     var cachedImage = _pictureForProgress(progress, (cacheCanvas) {
-      drawable.compositionLayer.draw(cacheCanvas, _matrix, parentAlpha: 255);
+      drawable.compositionLayer.drawIsolated(cacheCanvas, _matrix);
     });
     if (cachedImage != null) {
       canvas.save();

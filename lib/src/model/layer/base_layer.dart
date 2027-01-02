@@ -766,6 +766,9 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
     return layerModel.blendMode;
   }
 
+  /// Whether this layer shows at the current progress.
+  bool get isVisible => _visible && !layerModel.isHidden;
+
   (double, double) _blurSigmas() {
     var animation = _blurAnimation;
     if (animation == null) {
