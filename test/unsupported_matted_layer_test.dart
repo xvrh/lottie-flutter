@@ -191,14 +191,14 @@ void main() {
       _video,
     ],
   }.entries) {
-    test('A luma matte above $name is drawn as before', () async {
+    test('A luma matte above $name is still applied', () async {
       expect(
         await _colors([
-          _solid(15, 5, '#ff0000', {'td': 1}),
-          _solid(0, 5, '#0000ff', {'tt': 3}),
+          _solid(15, 5, '#ffffff', {'td': 1}),
+          _solid(10, 10, '#0000ff', {'tt': 3}),
           ...layers,
         ]),
-        [_blue, _none, _none, _red],
+        [_none, _none, _none, _blue],
       );
     });
   }

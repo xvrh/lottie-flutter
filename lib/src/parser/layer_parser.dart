@@ -168,11 +168,6 @@ class LayerParser {
             break;
           }
           matteType = MatteType.values[matteTypeIndex];
-          if (matteType == MatteType.luma) {
-            composition.addWarning('Unsupported matte type: Luma');
-          } else if (matteType == MatteType.lumaInverted) {
-            composition.addWarning('Unsupported matte type: Luma Inverted');
-          }
           composition.incrementMatteOrMaskCount(1);
         case 10:
           reader.beginArray();
