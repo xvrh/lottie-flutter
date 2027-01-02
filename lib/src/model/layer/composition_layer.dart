@@ -198,6 +198,10 @@ class CompositionLayer extends BaseLayer {
   }
 
   @override
+  bool get hasEffects =>
+      super.hasEffects || _layers.any((layer) => layer.hasEffects);
+
+  @override
   Rect getBounds(Matrix4 parentMatrix, {required bool applyParents}) {
     var bounds = super.getBounds(parentMatrix, applyParents: applyParents);
     for (var i = _layers.length - 1; i >= 0; i--) {

@@ -493,12 +493,27 @@ abstract class BaseLayer implements DrawingContent, KeyPathElement {
       // composition bounds.
       return bounds;
     }
-    var matteBounds = _matteLayer!.getBounds(matrix, applyParents: true);
+    var matteBounds = _matteLayer!._boundsWithEffects(matrix);
     var intersects = bounds.inflate(padding).intersect(matteBounds);
     if (intersects.isEmpty) {
       return Rect.zero;
     }
     return bounds;
+  }
+
+  /// Whether this layer, or a layer that it contains, has a blur or a shadow.
+  bool get hasEffects => _blurAnimation != null || _dropShadowAnimation != null;
+
+  /// The area of the canvas where this layer can draw, with its parents.
+  Rect _boundsWithEffects(Matrix4 parentMatrix) {
+    var bounds = getBounds(parentMatrix, applyParents: true);
+    if (!hasEffects) {
+      return bounds;
+    }
+    _effectMatrix.setFrom(boundsMatrix);
+    return bounds
+        .expandToInclude(bufferBounds(bounds, boundsMatrix))
+        .inflate(_effectPadding(_blurSigmas(), _visibleShadow()));
   }
 
   void drawLayer(

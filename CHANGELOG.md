@@ -22,6 +22,7 @@
 - Fix an unrelated layer being used as a track matte, and disappearing, when it is above a matte that is an unsupported layer, e.g. a video. That matte is now ignored: the layer that uses it is drawn without a matte
 - Fix the track matte of an unsupported layer, e.g. a video, being drawn as a normal layer
 - Fix a track matte that no layer uses being drawn as a normal layer
+- Fix a layer not being drawn when it only touches the blur or the shadow of its track matte
 - Fix the position of a star or a polygon being ignored: it was always drawn at the origin of its group, e.g. the rays of a firework stayed in its center
 - Fix Rounded Corners (`rd`) having no effect on a star or a polygon: its sharp corners are now rounded, like in lottie-web, so an animation that has both looks different
 - Fix a `ValueDelegate` whose key path starts with a layer's name, e.g. `['Layer', '**']`, also changing the mattes of the other layers, and a crash when `['**', 'Pre-composition']` targets a pre-composition that contains a matte
