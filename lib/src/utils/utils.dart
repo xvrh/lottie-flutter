@@ -63,6 +63,11 @@ class Utils {
     double offsetValue,
   ) {
     L.beginSection('applyTrimPathIfNeeded');
+    if (startValue == endValue) {
+      L.endSection('applyTrimPathIfNeeded');
+      return Path()..fillType = path.fillType;
+    }
+
     var metrics = path.computeMetrics().toList();
     if (metrics.isEmpty) {
       L.endSection('applyTrimPathIfNeeded');
