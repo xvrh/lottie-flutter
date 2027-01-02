@@ -14,6 +14,7 @@
 - Fix a crash (`Bad state: No element`) when a position is animated between two points so close that the path between them has no length
 - Fix a dotLottie 2.0 file failing to load without a custom decoder when a theme or a state machine comes before the animation in the archive
 - Fix `RenderCache.raster` crashing when an animation paints with non-finite, zero, or sub-pixel global bounds (e.g. a kept-alive `PageView` item moving off-screen or a zero-scale transform)
+- Fix `RenderCache` still drawing the previous image, or no image, after `LottieImageAsset.loadedImage` is changed: the frames already in the cache were not drawn again
 - Fix the copies of a repeater being squashed together when its rotation has an anchor point: they now turn around it, like lottie-android and lottie-web
 - Fix an animation failing to load when a layer has no transform (`ks`), e.g. an unsupported video layer, or when its transform is `null`
 - Fix an animation failing to load, or crashing when it is drawn, when a repeater has no transform (`tr`) or a `null` one, or when its transform has no start or end opacity (`so`, `eo`). A missing transform doesn't move the copies, and a missing opacity is 100%
