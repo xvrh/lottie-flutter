@@ -180,7 +180,7 @@ abstract class BaseStrokeContent
   void _applyTrimPath(Canvas canvas, _PathGroup pathGroup) {
     L.beginSection('StrokeContent#applyTrimPath');
     var trimPath = pathGroup.trimPath;
-    if (trimPath == null) {
+    if (trimPath == null || trimPath.start.value == trimPath.end.value) {
       L.endSection('StrokeContent#applyTrimPath');
       return;
     }
@@ -202,11 +202,14 @@ abstract class BaseStrokeContent
     var pathMetrics = _path.computeMetrics().toList();
     var totalLength = pathMetrics.fold<double>(0.0, (a, b) => a + b.length);
 
-    var offsetLength = totalLength * animOffsetValue;
+    // The limits of lottie-android would hide the paths of 1 or less.
+    var isShort = totalLength <= 1;
+    var offsetLength =
+        totalLength * (isShort ? animOffsetValue % 1 : animOffsetValue);
     var startLength = totalLength * animStartValue + offsetLength;
     var endLength = min(
       totalLength * animEndValue + offsetLength,
-      startLength + totalLength - 1,
+      startLength + (isShort ? totalLength : totalLength - 1),
     );
 
     var currentLength = 0.0;
