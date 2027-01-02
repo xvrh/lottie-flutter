@@ -63,6 +63,7 @@
 - Fix the square caps of a stroke ("Projecting Cap" in After Effects) being drawn as flat ones. Both ends of such a line, and of each of its dashes, are now longer by half the width of the stroke, like in lottie-android and lottie-web, and a line without any length is drawn as a square. An animation that uses them can look different
 - Fix the `callback` of a `ValueDelegate` not being drawn while the rest of the animation stays still, when its property has a fixed value in the file or isn't in the file: the animation is now repainted each time the progress changes, like for an animated property. It is also repainted when the callback returns the same value again, so prefer `value` for a value that doesn't change
 - Fix the texts of files exported as glyphs by a Bodymovin older than 4.8.0 being unreadable: each character was drawn twice, and once deformed
+- Fix the colors of a layer with a blend mode changing with what is behind the animation, unless it used `RenderCache.raster`, e.g. a yellow layer drawn in blue on a white page: like in lottie-web, the blend modes now only apply between the layers of the animation. An animation that relied on blending with the page behind it looks different
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded
