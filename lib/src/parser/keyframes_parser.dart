@@ -114,7 +114,7 @@ class KeyframesParser {
     }
     reader.endObject();
 
-    var slot = slotReader(composition, slotId);
+    var slot = slotReader(composition, slotId, hasValue: keyframes.isNotEmpty);
     if (slot != null) {
       return parseOptional(
         slot,
@@ -151,7 +151,12 @@ class KeyframesParser {
   /// As in lottie-web, a property with the id of a slot (`sid`) takes the
   /// value of that slot, whatever its type, static or animated. Returns the
   /// property of the slot with [slotId], to parse instead, if the file has it.
-  static JsonReader? slotReader(LottieComposition composition, String? slotId) {
+  /// [hasValue] is whether the property has a value of its own.
+  static JsonReader? slotReader(
+    LottieComposition composition,
+    String? slotId, {
+    required bool hasValue,
+  }) {
     if (slotId == null) {
       return null;
     }
@@ -159,6 +164,9 @@ class KeyframesParser {
     var slot = parameters.slots[slotId];
     if (slot == null) {
       parameters.hasUnresolvedSlotIds = true;
+      if (!hasValue) {
+        parameters.needsSlots = true;
+      }
       return null;
     }
     return JsonReader.fromBytes(slot);

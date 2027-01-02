@@ -7,6 +7,23 @@ import 'moshi/json_reader.dart';
 class SlotsParser {
   SlotsParser._();
 
+  /// Returns the slots of the animation at the start of [reader], or none if
+  /// they can't be read.
+  static Map<String, List<int>> find(JsonReader reader) {
+    try {
+      reader.beginObject();
+      while (reader.hasNext()) {
+        if (reader.nextName() == 'slots') {
+          return parse(reader);
+        }
+        reader.skipValue();
+      }
+    } catch (_) {
+      // The error of the animation itself is the one to report.
+    }
+    return const {};
+  }
+
   /// Returns the property (`p`) of each slot, as JSON bytes.
   static Map<String, List<int>> parse(JsonReader reader) {
     var slots = <String, List<int>>{};
