@@ -228,33 +228,47 @@ class LayerParser {
             var isShadow = false;
             var isFill = false;
             String? effectName;
+
+            bool parseEffect(int? type) {
+              if (type == 29) {
+                blurEffect = BlurEffectParser.parse(reader, composition);
+                isBlur = true;
+              } else if (type == 25) {
+                dropShadowEffect = DropShadowEffectParser().parse(
+                  reader,
+                  composition,
+                );
+                isShadow = true;
+              } else if (type == 21) {
+                var fill = LayerFillParser.parse(reader, composition);
+                if (fill != null) {
+                  fills.add(fill);
+                }
+                isFill = true;
+              } else {
+                return false;
+              }
+              return true;
+            }
+
+            var type = reader.lookAhead(
+              () => reader.skipTo('ty'),
+              reader.nextInt,
+            );
             while (reader.hasNext()) {
               switch (reader.selectName(_effectsNames)) {
                 case 0:
-                  var type = reader.nextInt();
-                  if (type == 29) {
-                    blurEffect = BlurEffectParser.parse(reader, composition);
-                    isBlur = true;
-                  } else if (type == 25) {
-                    dropShadowEffect = DropShadowEffectParser().parse(
-                      reader,
-                      composition,
-                    );
-                    isShadow = true;
-                  } else if (type == 21) {
-                    var fill = LayerFillParser.parse(reader, composition);
-                    if (fill != null) {
-                      fills.add(fill);
-                    }
-                    isFill = true;
-                  } else {
+                  type = reader.nextInt();
+                  if (!parseEffect(type)) {
                     unsupportedEffect = true;
                   }
                 case 1:
                   effectName = reader.nextString();
                 default:
-                  reader.skipName();
-                  reader.skipValue();
+                  if (!parseEffect(type)) {
+                    reader.skipName();
+                    reader.skipValue();
+                  }
               }
             }
             reader.endObject();
@@ -337,7 +351,14 @@ class LayerParser {
       inOutKeyframes.add(preKeyframe);
     }
 
-    outFrame = outFrame > 0 ? outFrame : composition.endFrame;
+    if (outFrame <= 0) {
+      outFrame = composition.endFrame;
+      if (outFrame == 0) {
+        CompositionParameters.forComposition(composition)
+                .hasUnresolvedEndFrame =
+            true;
+      }
+    }
     var visibleKeyframe = Keyframe<double>(
       composition,
       startValue: 1.0,

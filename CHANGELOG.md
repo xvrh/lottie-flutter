@@ -63,6 +63,7 @@
 - Fix the square caps of a stroke ("Projecting Cap" in After Effects) being drawn as flat ones. Both ends of such a line, and of each of its dashes, are now longer by half the width of the stroke, like in lottie-android and lottie-web, and a line without any length is drawn as a square. An animation that uses them can look different
 - Fix the `callback` of a `ValueDelegate` not being drawn while the rest of the animation stays still, when its property has a fixed value in the file or isn't in the file: the animation is now repainted each time the progress changes, like for an animated property. It is also repainted when the callback returns the same value again, so prefer `value` for a value that doesn't change
 - Fix the texts of files exported as glyphs by a Bodymovin older than 4.8.0 being unreadable: each character was drawn twice, and once deformed
+- Fix an animation being blank, drawn wrong or not loading when the keys of its JSON are in another order, e.g. after it was stored in a JSON column of MySQL. The keys before the type (`ty`) of a shape or an effect were ignored: they now apply, so a value there that can't be read, e.g. `"hd": null`, now makes the animation fail to load, like after the type
 
 ## 3.8.2
 - Fix keyframes with different easing curves sharing one interpolator when their control points hash alike, e.g. a `(1, 0, 0, 1)` ease playing linearly once an animation with linear keyframes was loaded

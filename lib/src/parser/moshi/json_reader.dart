@@ -278,6 +278,28 @@ abstract class JsonReader {
   /// null if it is neither an array nor an object.
   List<int>? nextSource();
 
+  /// The type of each nested shape that was already looked for, by the
+  /// [position] of its content, so that it is not looked for at each level.
+  late final typesAhead = <int, String>{};
+
+  /// The index in the source of the next byte to read.
+  int get position;
+
+  /// Returns what [read] returns if [find] returns true, otherwise null, then
+  /// goes back to where this reader was. Both must stay in the current object.
+  /// After an error, this reader stays where it happened.
+  T? lookAhead<T>(bool Function() find, T Function() read);
+
+  /// Skips the entries of the current object up to the name [name], included.
+  /// Returns false if there is none.
+  bool skipTo(String name) {
+    while (hasNext()) {
+      if (nextName() == name) return true;
+      skipValue();
+    }
+    return false;
+  }
+
   /// Returns a <a href="http://goessner.net/articles/JsonPath/">JsonPath</a> to
   /// the current location in the JSON value.
   String getPath() {

@@ -25,11 +25,7 @@ class PolystarShapeParser {
 
   PolystarShapeParser._();
 
-  static PolystarShape parse(
-    JsonReader reader,
-    LottieComposition composition, {
-    required int d,
-  }) {
+  static PolystarShape parse(JsonReader reader, LottieComposition composition) {
     String? name;
     PolystarShapeType? type;
     late AnimatableDoubleValue points;
@@ -40,7 +36,7 @@ class PolystarShapeParser {
     AnimatableDoubleValue? innerRadius;
     AnimatableDoubleValue? innerRoundedness;
     var hidden = false;
-    var reversed = d == 3;
+    var reversed = false;
 
     while (reader.hasNext()) {
       switch (reader.selectName(_names)) {

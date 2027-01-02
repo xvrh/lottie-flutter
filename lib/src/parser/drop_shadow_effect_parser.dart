@@ -61,8 +61,9 @@ class DropShadowEffectParser {
     JsonReader reader,
     LottieComposition composition,
   ) {
-    var currentEffectName = '';
     reader.beginObject();
+    var currentEffectName =
+        reader.lookAhead(() => reader.skipTo('nm'), reader.nextString) ?? '';
     while (reader.hasNext()) {
       switch (reader.selectName(_innerEffectNames)) {
         case 0:

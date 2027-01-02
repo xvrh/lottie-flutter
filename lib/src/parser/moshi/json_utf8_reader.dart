@@ -893,6 +893,63 @@ class JsonUtf8Reader extends JsonReader {
     return buffer.buffer.sublist(start, buffer.position);
   }
 
+  @override
+  int get position => buffer.position;
+
+  @override
+  T? lookAhead<T>(bool Function() find, T Function() read) {
+    var position = buffer.position;
+    var peeked = _peeked;
+    var peekedString = _peekedString;
+    var top = stackSize - 1;
+    var scope = scopes[top];
+    var pathName = pathNames[top];
+    var pathIndex = pathIndices[top];
+
+    void goBack() {
+      buffer.goBack(position);
+      _peeked = peeked;
+      _peekedString = peekedString;
+      stackSize = top + 1;
+      scopes[top] = scope;
+      pathNames[top] = pathName;
+      pathIndices[top] = pathIndex;
+    }
+
+    bool found;
+    try {
+      found = find();
+    } catch (_) {
+      // [skipValue] doesn't keep the path up to date: read again to the error.
+      goBack();
+      _walk();
+      rethrow;
+    }
+    var result = found ? read() : null;
+    goBack();
+    return result;
+  }
+
+  /// Reads the rest of the current array or object, with the path up to date.
+  void _walk() {
+    while (hasNext()) {
+      var name = peek() == Token.name ? nextName() : null;
+      var token = peek();
+      if (token == Token.beginObject) {
+        beginObject();
+        _walk();
+        endObject();
+      } else if (token == Token.beginArray) {
+        beginArray();
+        _walk();
+        endArray();
+      } else {
+        skipValue();
+      }
+      pathNames[stackSize - 1] = name;
+    }
+  }
+
   /// Returns the next character in the stream that is neither whitespace nor a
   /// part of a comment. When this returns, the returned character is always at
   /// {buffer.getByte(0)}.

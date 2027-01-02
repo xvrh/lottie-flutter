@@ -45,6 +45,9 @@ class CompositionParameters {
   /// the tangents of its paths are absolute, not relative to their vertex.
   bool hasAbsoluteTangents = false;
 
+  /// Whether a layer ends with the composition, whose end wasn't known yet.
+  bool hasUnresolvedEndFrame = false;
+
   static CompositionParameters forComposition(LottieComposition composition) =>
       composition._parameters;
 }
@@ -59,13 +62,17 @@ class LottieComposition {
     }
     var composition = _parse(bytes, start);
     var parameters = composition._parameters;
-    if ((parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) ||
+    var needsEndFrame =
+        parameters.hasUnresolvedEndFrame && parameters.endFrame > 0;
+    if (needsEndFrame ||
+        (parameters.hasUnresolvedSlotIds && parameters.slots.isNotEmpty) ||
         parameters.hasAbsoluteTangents) {
-      // The slots or `__complete` come after properties that depend on them in
-      // the file: parse it again with both known from the start.
+      // The end, the slots or `__complete` come after what depends on them in
+      // the file: parse it again with them known from the start.
       composition = _parse(
         bytes,
         start,
+        endFrame: needsEndFrame ? parameters.endFrame : 0,
         slots: parameters.slots,
         hasAbsoluteTangents: parameters.hasAbsoluteTangents,
       );
@@ -76,11 +83,13 @@ class LottieComposition {
   static LottieComposition _parse(
     List<int> bytes,
     int start, {
+    double endFrame = 0,
     Map<String, List<int>> slots = const {},
     bool hasAbsoluteTangents = false,
   }) {
     var composition = LottieComposition._();
     composition._parameters
+      ..endFrame = endFrame
       ..slots = slots
       ..hasAbsoluteTangents = hasAbsoluteTangents;
     var reader = JsonReader.fromBytes(bytes, start);
