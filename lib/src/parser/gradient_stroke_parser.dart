@@ -59,8 +59,9 @@ class GradientStrokeParser {
         case 0:
           name = reader.nextString();
         case 1:
-          var points = -1;
           reader.beginObject();
+          var points =
+              reader.lookAhead(() => reader.skipTo('p'), reader.nextInt) ?? -1;
           while (reader.hasNext()) {
             switch (reader.selectName(_gradientNames)) {
               case 0:

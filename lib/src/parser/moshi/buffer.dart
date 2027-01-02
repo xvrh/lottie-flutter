@@ -11,6 +11,11 @@ class Buffer {
   /// The index in [buffer] of the next byte to read.
   int get position => _start;
 
+  void goBack(int position) {
+    _start = position;
+    _size = 0;
+  }
+
   /// Whether a read needed more bytes than this buffer has.
   bool get isExhausted => _isExhausted;
   bool _isExhausted = false;

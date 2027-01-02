@@ -82,6 +82,20 @@ void main() {
       ]);
       _expectColor(pixels, 50, _blue);
     });
+
+    test('when its parameters come before its type', () async {
+      var fill = _fill();
+      var pixels = await _render([
+        _shape(
+          ef: [
+            {
+              for (var key in ['ef', 'nm', 'ty']) key: fill[key],
+            },
+          ],
+        ),
+      ]);
+      _expectColor(pixels, 50, _blue);
+    });
   });
 
   group('The opacity of a Fill effect', () {
@@ -553,12 +567,6 @@ void main() {
             {'t': 60},
           ],
         ),
-      ),
-      (
-        'parameters before the type',
-        {
-          for (var key in ['ef', 'nm', 'ty']) key: _fill()[key],
-        },
       ),
     ]) {
       test(name, () async {

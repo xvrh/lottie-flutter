@@ -19,15 +19,11 @@ class CircleShapeParser {
 
   CircleShapeParser._();
 
-  static CircleShape parse(
-    JsonReader reader,
-    LottieComposition composition,
-    int d,
-  ) {
+  static CircleShape parse(JsonReader reader, LottieComposition composition) {
     String? name;
     late AnimatableValue<Offset, Offset> position;
     late AnimatablePointValue size;
-    var reversed = d == 3;
+    var reversed = false;
     var hidden = false;
 
     while (reader.hasNext()) {

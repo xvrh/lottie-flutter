@@ -17,38 +17,22 @@ import 'shape_stroke_parser.dart';
 import 'shape_trim_path_parser.dart';
 
 class ContentModelParser {
-  static final JsonReaderOptions _names = JsonReaderOptions.of(['ty', 'd']);
+  static final JsonReaderOptions _firstNames = JsonReaderOptions.of([
+    'ty',
+    'ind',
+  ]);
+  static final JsonReaderOptions _names = JsonReaderOptions.of(['ty', 'it']);
 
   ContentModelParser._();
 
   static ContentModel? parse(JsonReader reader, LottieComposition composition) {
-    String? type;
-
     reader.beginObject();
-    // Unfortunately, for an ellipse, d is before "ty" which means that it will get parsed
-    // before we are in the ellipse parser.
-    // "d" is 2 for normal and 3 for reversed.
-    var d = 2;
-    typeLoop:
-    while (reader.hasNext()) {
-      switch (reader.selectName(_names)) {
-        case 0:
-          type = reader.nextString();
-          break typeLoop;
-        case 1:
-          d = reader.nextInt();
-        default:
-          reader.skipName();
-          reader.skipValue();
-      }
-    }
-
-    if (type == null) {
-      return null;
-    }
+    var type = _parseType(reader);
 
     ContentModel? model;
     switch (type) {
+      case null:
+        break;
       case 'gr':
         model = ShapeGroupParser.parse(reader, composition);
       case 'st':
@@ -64,13 +48,13 @@ class ContentModelParser {
       case 'sh':
         model = ShapePathParser.parse(reader, composition);
       case 'el':
-        model = CircleShapeParser.parse(reader, composition, d);
+        model = CircleShapeParser.parse(reader, composition);
       case 'rc':
         model = RectangleShapeParser.parse(reader, composition);
       case 'tm':
         model = ShapeTrimPathParser.parse(reader, composition);
       case 'sr':
-        model = PolystarShapeParser.parse(reader, composition, d: d);
+        model = PolystarShapeParser.parse(reader, composition);
       case 'mm':
         model = MergePathsParser.parse(reader);
       case 'rp':
@@ -87,5 +71,61 @@ class ContentModelParser {
     reader.endObject();
 
     return model;
+  }
+
+  static String? _parseType(JsonReader reader) {
+    var typeAhead = reader.typesAhead.remove(reader.position);
+    while (reader.hasNext()) {
+      switch (reader.selectName(_firstNames)) {
+        case 0:
+          return reader.nextString();
+        case 1:
+          reader.skipValue();
+        default:
+          return typeAhead ??
+              reader.lookAhead(() => _skipToType(reader), reader.nextString);
+      }
+    }
+    return null;
+  }
+
+  static bool _skipToType(JsonReader reader) {
+    while (reader.hasNext()) {
+      switch (reader.selectName(_names)) {
+        case 0:
+          return true;
+        case 1:
+          _findTypesOfItems(reader);
+        default:
+          reader.skipName();
+          reader.skipValue();
+      }
+    }
+    return false;
+  }
+
+  static void _findTypesOfItems(JsonReader reader) {
+    if (reader.peek() != Token.beginArray) {
+      reader.skipValue();
+      return;
+    }
+    reader.beginArray();
+    while (reader.hasNext()) {
+      if (reader.peek() != Token.beginObject) {
+        reader.skipValue();
+        continue;
+      }
+      reader.beginObject();
+      var position = reader.position;
+      for (var isFirst = true; _skipToType(reader); isFirst = false) {
+        if (isFirst && reader.peek() == Token.string) {
+          reader.typesAhead[position] = reader.nextString();
+        } else {
+          reader.skipValue();
+        }
+      }
+      reader.endObject();
+    }
+    reader.endArray();
   }
 }
