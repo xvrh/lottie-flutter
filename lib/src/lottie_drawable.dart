@@ -151,7 +151,15 @@ class LottieDrawable {
     ];
   }
 
-  int delegatesHash() => _delegatesHash;
+  int delegatesHash() {
+    var images = composition.images.values;
+    if (images.isEmpty) return _delegatesHash;
+
+    return Object.hash(
+      _delegatesHash,
+      Object.hashAll(images.map((image) => image.loadedImage)),
+    );
+  }
 
   int _computeValueDelegateHash(LottieDelegates? delegates) {
     if (delegates == null) return 0;
