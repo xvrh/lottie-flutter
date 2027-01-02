@@ -151,6 +151,8 @@ class ContentGroup implements DrawingContent, PathContent, KeyPathElement {
     return _pathContents!;
   }
 
+  bool get hidden => _hidden;
+
   bool get hasIndividualTrimPaths => _contents.any(
     (content) => switch (content) {
       ContentGroup() => content.hasIndividualTrimPaths,

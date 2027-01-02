@@ -6,6 +6,7 @@ import '../../model/content/shape_trim_path.dart';
 import '../../model/key_path.dart';
 import '../../model/key_path_element.dart';
 import '../../utils.dart';
+import '../../utils/utils.dart';
 import '../../value/lottie_value_callback.dart';
 import 'content.dart';
 import 'content_group.dart';
@@ -167,7 +168,9 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
         _combinePaths(PathOperation.xor);
     }
 
-    return _trimPaths.reversed.fold(_path, _trim);
+    return _trimPaths.reversed
+        .where((trimPath) => !trimPath.hidden)
+        .fold(_path, _trim);
   }
 
   List<(TrimPathContent?, List<PathContent>)> _findOperands() {
@@ -208,10 +211,27 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
     return result;
   }
 
+  /// The shapes of [contents], from the first one to the last one, in a single
+  /// path that is trimmed by [trimPath]. Like for a stroke, it applies even when
+  /// it is hidden.
+  static Path trimIndividually(
+    Iterable<PathContent> contents,
+    TrimPathContent trimPath,
+  ) {
+    var path = _join(contents.expand(_pathsOf));
+    if (path.computeMetrics().length > 1) return _trim(path, trimPath);
+
+    // With a single contour, both types of trim paths give the same result.
+    return Utils.applyTrimPathIfNeeded(
+      path,
+      trimPath.start.value / 100,
+      trimPath.end.value / 100,
+      trimPath.offset.value / 360,
+    );
+  }
+
   /// Trims [path] over the length of all its contours, one after the other.
   static Path _trim(Path path, TrimPathContent trimPath) {
-    if (trimPath.hidden) return path;
-
     var metrics = path.computeMetrics().toList();
     var length = metrics.fold(0.0, (total, metric) => total + metric.length);
     var values = [trimPath.start.value / 100, trimPath.end.value / 100]..sort();
@@ -262,6 +282,7 @@ class MergePathsContent implements PathContent, GreedyContent, KeyPathElement {
   /// to it ([trimmed]), as they join the shapes.
   static Iterable<Path> _pathsOf(PathContent content, {bool trimmed = false}) {
     if (content is ContentGroup) {
+      if (content.hidden) return const [];
       var matrix = content.getTransformationMatrix().storage;
       return content
           .getPathList()
