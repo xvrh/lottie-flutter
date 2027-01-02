@@ -3,13 +3,10 @@ import '../model/animatable/animatable_color_value.dart';
 import '../model/animatable/animatable_double_value.dart';
 import '../model/content/drop_shadow_effect.dart';
 import 'animatable_value_parser.dart';
+import 'effect_parameters_parser.dart';
 import 'moshi/json_reader.dart';
 
 class DropShadowEffectParser {
-  static final JsonReaderOptions _dropShadowEffectNames = JsonReaderOptions.of([
-    'ef',
-  ]);
-
   static final JsonReaderOptions _innerEffectNames = JsonReaderOptions.of([
     'nm',
     'v',
@@ -21,19 +18,21 @@ class DropShadowEffectParser {
   AnimatableDoubleValue? _distance;
   AnimatableDoubleValue? _radius;
 
+  /// Returns null if a parameter is missing or can't be read.
   DropShadowEffect? parse(JsonReader reader, LottieComposition composition) {
+    return parseEffectParameters(
+      reader,
+      (reader) => _parseParameters(reader, composition),
+    );
+  }
+
+  DropShadowEffect? _parseParameters(
+    JsonReader reader,
+    LottieComposition composition,
+  ) {
+    reader.beginArray();
     while (reader.hasNext()) {
-      switch (reader.selectName(_dropShadowEffectNames)) {
-        case 0:
-          reader.beginArray();
-          while (reader.hasNext()) {
-            _maybeParseInnerEffect(reader, composition);
-          }
-          reader.endArray();
-        default:
-          reader.skipName();
-          reader.skipValue();
-      }
+      _maybeParseInnerEffect(reader, composition);
     }
 
     var color = _color;
@@ -45,7 +44,12 @@ class DropShadowEffectParser {
         opacity != null &&
         direction != null &&
         distance != null &&
-        radius != null) {
+        radius != null &&
+        hasAllValues(color.keyframes) &&
+        hasAllValues(opacity.keyframes) &&
+        hasAllValues(direction.keyframes) &&
+        hasAllValues(distance.keyframes) &&
+        hasAllValues(radius.keyframes)) {
       return DropShadowEffect(
         color: color,
         opacity: opacity,

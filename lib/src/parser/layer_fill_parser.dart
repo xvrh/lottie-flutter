@@ -5,38 +5,23 @@ import '../model/animatable/animatable_color_value.dart';
 import '../model/animatable/animatable_double_value.dart';
 import '../model/content/layer_fill.dart';
 import 'color_parser.dart';
+import 'effect_parameters_parser.dart';
 import 'float_parser.dart';
 import 'keyframes_parser.dart';
 import 'moshi/json_reader.dart';
 import 'value_parser.dart';
 
 class LayerFillParser {
-  static final JsonReaderOptions _effectNames = JsonReaderOptions.of(['ef']);
   static final JsonReaderOptions _parameterNames = JsonReaderOptions.of(['v']);
 
   LayerFillParser._();
 
   /// Returns null if the color or the opacity can't be read.
   static LayerFill? parse(JsonReader reader, LottieComposition composition) {
-    List<int>? parameters;
-    while (reader.hasNext()) {
-      switch (reader.selectName(_effectNames)) {
-        case 0:
-          parameters = reader.nextSource();
-        default:
-          reader.skipName();
-          reader.skipValue();
-      }
-    }
-    if (parameters == null) {
-      return null;
-    }
-    try {
-      return _parseParameters(JsonReader.fromBytes(parameters), composition);
-    } catch (_) {
-      // A malformed effect must not fail the whole animation.
-      return null;
-    }
+    return parseEffectParameters(
+      reader,
+      (reader) => _parseParameters(reader, composition),
+    );
   }
 
   static LayerFill? _parseParameters(
@@ -95,13 +80,6 @@ class LayerFillParser {
     }
     reader.endObject();
 
-    if (value == null ||
-        value.keyframes.isEmpty ||
-        value.keyframes.any(
-          (k) => k.startValue == null || k.endValue == null,
-        )) {
-      return null;
-    }
-    return value;
+    return value != null && hasAllValues(value.keyframes) ? value : null;
   }
 }

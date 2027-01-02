@@ -233,14 +233,16 @@ class LayerParser {
                 case 0:
                   var type = reader.nextInt();
                   if (type == 29) {
-                    blurEffect = BlurEffectParser.parse(reader, composition);
-                    isBlur = true;
+                    var blur = BlurEffectParser.parse(reader, composition);
+                    isBlur = blur != null || blurEffect == null;
+                    blurEffect = blur ?? blurEffect;
                   } else if (type == 25) {
-                    dropShadowEffect = DropShadowEffectParser().parse(
+                    var shadow = DropShadowEffectParser().parse(
                       reader,
                       composition,
                     );
-                    isShadow = true;
+                    isShadow = shadow != null || dropShadowEffect == null;
+                    dropShadowEffect = shadow ?? dropShadowEffect;
                   } else if (type == 21) {
                     var fill = LayerFillParser.parse(reader, composition);
                     if (fill != null) {
