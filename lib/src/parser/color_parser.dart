@@ -16,6 +16,9 @@ Color colorParser(JsonReader reader) {
   // https://github.com/airbnb/lottie-android/issues/1601
   if (reader.peek() == Token.number) {
     a = reader.nextDouble();
+  } else if (reader.peek() == Token.nullToken) {
+    // An rgb color of an old file that was saved after lottie-web processed it.
+    reader.skipValue();
   }
 
   if (isArray) {
