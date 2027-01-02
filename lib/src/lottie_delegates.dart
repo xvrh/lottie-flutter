@@ -92,6 +92,10 @@ class LottieDelegates {
 
   /// A callback to dynamically change an image of the animation.
   ///
+  /// The new image is drawn with its own size in pixels, from the top left of
+  /// the original one. An image given by an `imageProviderFactory` is scaled and
+  /// cropped to the size written in the JSON, if any, instead.
+  ///
   /// Example:
   /// ```dart
   /// Lottie.asset(
