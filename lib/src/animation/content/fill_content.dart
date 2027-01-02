@@ -19,12 +19,14 @@ import 'drawing_content.dart';
 import 'key_path_element_content.dart';
 import 'merge_paths_content.dart';
 import 'path_content.dart';
+import 'path_group.dart';
 
 class FillContent implements DrawingContent, KeyPathElementContent {
   final Path _path = Path();
   final BaseLayer layer;
   final ShapeFill _fill;
   final List<PathContent> _paths = <PathContent>[];
+  final List<PathGroup> _pathGroups = <PathGroup>[];
   late final _fillType = MergePathsContent.fillTypeOf(
     _paths,
     defaultType: _fill.fillType,
@@ -67,6 +69,13 @@ class FillContent implements DrawingContent, KeyPathElementContent {
         _paths.add(content);
       }
     }
+    _pathGroups.addAll(
+      PathGroup.fromContents(
+        contentsBefore,
+        contentsAfter,
+        onTrimPathChanged: onValueChanged,
+      ),
+    );
   }
 
   @override
@@ -90,8 +99,8 @@ class FillContent implements DrawingContent, KeyPathElementContent {
 
     _path.reset();
     _path.fillType = _fillType;
-    for (var i = 0; i < _paths.length; i++) {
-      _path.addPath(_paths[i].getPath(), Offset.zero);
+    for (var i = _pathGroups.length - 1; i >= 0; i--) {
+      _pathGroups[i].addTo(_path);
     }
 
     var effect = this.effect;

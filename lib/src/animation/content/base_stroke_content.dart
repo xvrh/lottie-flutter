@@ -9,7 +9,6 @@ import '../../lottie_drawable.dart';
 import '../../lottie_property.dart';
 import '../../model/animatable/animatable_double_value.dart';
 import '../../model/animatable/animatable_integer_value.dart';
-import '../../model/content/shape_trim_path.dart';
 import '../../model/key_path.dart';
 import '../../model/layer/base_layer.dart';
 import '../../utils.dart';
@@ -23,8 +22,7 @@ import 'content.dart';
 import 'drawing_content.dart';
 import 'key_path_element_content.dart';
 import 'merge_paths_content.dart';
-import 'path_content.dart';
-import 'trim_path_content.dart';
+import 'path_group.dart';
 
 abstract class BaseStrokeContent
     implements KeyPathElementContent, DrawingContent {
@@ -32,7 +30,7 @@ abstract class BaseStrokeContent
   final Path _trimPathPath = Path();
   final LottieDrawable lottieDrawable;
   final BaseLayer layer;
-  final List<_PathGroup> _pathGroups = <_PathGroup>[];
+  final List<PathGroup> _pathGroups = <PathGroup>[];
   final List<double> _dashPatternValues;
   final Paint paint = Paint()..style = PaintingStyle.stroke;
 
@@ -97,36 +95,13 @@ abstract class BaseStrokeContent
 
   @override
   void setContents(List<Content> contentsBefore, List<Content> contentsAfter) {
-    TrimPathContent? trimPathContentBefore;
-    for (var i = contentsBefore.length - 1; i >= 0; i--) {
-      var content = contentsBefore[i];
-      if (content is TrimPathContent &&
-          content.type == ShapeTrimPathType.individually) {
-        trimPathContentBefore = content;
-      }
-    }
-    if (trimPathContentBefore != null) {
-      trimPathContentBefore.addListener(onUpdateListener);
-    }
-
-    _PathGroup? currentPathGroup;
-    for (var i = contentsAfter.length - 1; i >= 0; i--) {
-      var content = contentsAfter[i];
-      if (content is TrimPathContent &&
-          content.type == ShapeTrimPathType.individually) {
-        if (currentPathGroup != null) {
-          _pathGroups.add(currentPathGroup);
-        }
-        currentPathGroup = _PathGroup(content);
-        content.addListener(onUpdateListener);
-      } else if (content is PathContent) {
-        currentPathGroup ??= _PathGroup(trimPathContentBefore);
-        currentPathGroup.paths.add(content);
-      }
-    }
-    if (currentPathGroup != null) {
-      _pathGroups.add(currentPathGroup);
-    }
+    _pathGroups.addAll(
+      PathGroup.fromContents(
+        contentsBefore,
+        contentsAfter,
+        onTrimPathChanged: onUpdateListener,
+      ),
+    );
   }
 
   @override
@@ -177,7 +152,7 @@ abstract class BaseStrokeContent
     L.endSection('StrokeContent#draw');
   }
 
-  void _applyTrimPath(Canvas canvas, _PathGroup pathGroup) {
+  void _applyTrimPath(Canvas canvas, PathGroup pathGroup) {
     L.beginSection('StrokeContent#applyTrimPath');
     var trimPath = pathGroup.trimPath;
     if (trimPath == null) {
@@ -379,12 +354,4 @@ abstract class BaseStrokeContent
       layer.addValueCallback(property, callback);
     }
   }
-}
-
-/// Data class to help drawing trim paths individually.
-class _PathGroup {
-  final List<PathContent> paths = <PathContent>[];
-  final TrimPathContent? trimPath;
-
-  _PathGroup(this.trimPath);
 }

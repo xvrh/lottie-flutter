@@ -1091,7 +1091,11 @@ void main() {
 
   group('a composition that only changes with the option', () {
     var individualTrim = _animatedTrim.replaceFirst('"m": 1', '"m": 2');
-    var shapes = [_rect(_a), individualTrim, _mergePaths(_add), _fill];
+    // Without the option, a fill ignores the trim path of a group above it.
+    var shapes = [
+      _group([_rect(_a), individualTrim, _mergePaths(_add)]),
+      _fill,
+    ];
 
     for (var (name, renderCache) in [
       ('RenderCache.drawingCommands', RenderCache.drawingCommands),
