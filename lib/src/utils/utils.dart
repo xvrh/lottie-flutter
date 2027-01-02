@@ -112,6 +112,17 @@ class Utils {
       newStart -= length;
     }
 
+    if (pathMeasure.isClosed && (newStart < 0 || newEnd > length)) {
+      // In two contours, the corner at the start of the path would have no join.
+      var tempPath = pathMeasure.extractPath(newStart % length, length)
+        ..extendWithPath(
+          pathMeasure.extractPath(0, newEnd % length),
+          Offset.zero,
+        );
+      L.endSection('applyTrimPathIfNeeded');
+      return tempPath;
+    }
+
     var tempPath = pathMeasure.extractPath(newStart, newEnd);
 
     if (newEnd > length) {
